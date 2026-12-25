@@ -8,7 +8,12 @@ Reporting standard: PRISMA 2020 (Page et al., BMJ 2021;372:n71), checklist mappi
 `prisma_checklist.md`; the search is reported following PRISMA-S (Rethlefsen et al., 2021).
 Living-review conventions follow Elliott et al. (2017).
 
-Items marked **[TO CONFIRM]** are proposals that the review team must settle before freezing.
+Design decisions fixed before freezing (2026-12-25): reviewers pinned to model-specific
+identifiers (§6); only openly licensed full texts go to Blablador, subscriber texts stay on FAU
+infrastructure (§6); blind labels are primary in the validation (§6); a second human rater on
+50 records (§6); conflict delegation to an LLM judge only with an audit (§6); a supplement check
+on 30 studies (§7); pre-specified risk-of-bias criteria (§9); competing interests (§14). The
+search is self-assessed with PRESS 2015 (§5).
 
 ## 1. Rationale (PRISMA 3)
 
@@ -103,13 +108,14 @@ record count and SHA-256 of the raw payload. Sources without server-side Boolean
 (Crossref) are queried per combination and filtered locally with the same blocks; the filter
 code version is recorded.
 
-Sensitivity checks before freezing:
+Sensitivity checks:
 
-1. Known-item recall on `search_strategies/seed_set.yml` (`amlr search-validate`, checking
-   OpenAlex, arXiv and PubMed): every seed paper must be retrieved by at least one primary
-   source.
-2. Recall against the studies included by Chan et al. (2025) and Tang et al. (2026) that meet
-   `PICO.md`; the fraction retrieved is reported, and terms are added for systematic misses.
+1. Before freezing, known-item recall on `search_strategies/seed_set.yml` (`amlr
+   search-validate`, checking OpenAlex, arXiv and PubMed): every seed paper must be retrieved
+   by at least one primary source.
+2. After the first full search, recall against the studies included by Chan et al. (2025) and
+   Tang et al. (2026) that meet `PICO.md`; the fraction retrieved is reported, and systematic
+   misses lead to an amendment of the search.
 
 Hit counts per source (`amlr search-count`) are recorded at freezing.
 
@@ -117,10 +123,14 @@ Search development (pilot 1, 2026-12-25, before deduplication): OpenAlex 6,628, 
 arXiv 661 (sum of the sub-queries), bioRxiv and medRxiv 289, HAL 60; seed recall 13/15. The
 misses were traced to abstracts that name only the dataset (Parisot et al. 2018; Heinsfeld et
 al. 2018, found by PubMed only) or say "functional neuroimaging" instead of fMRI (Kim et al.
-2021); the dataset block and two fMRI terms were added.
+2021); the dataset block and two fMRI terms were added. Pilot 2 (2026-12-25, after these changes):
+OpenAlex 7,716, PubMed 3,076, arXiv 798 (sum of four sub-queries), bioRxiv and medRxiv 305, HAL
+71; seed recall 15/15 (OpenAlex alone 15/15).
 
-Peer review of the search: PRESS 2015 checklist by a second person (S. Bhat or S. Bayer) before
-freezing.
+Peer review of the search: the author completes the PRESS 2015 checklist as a self-assessment
+before freezing (`search_strategies/press_self_assessment.md`). The search is not independently
+peer reviewed before freezing; this is reported (PRISMA-S item 12). If a co-author reviews it
+later, resulting changes are amendments.
 
 ## 6. Selection process (PRISMA 8)
 
@@ -130,18 +140,19 @@ freezing.
   Blablador at the Jülich Supercomputing Centre (`https://api.blablador.fz-juelich.de/v1`,
   OpenAI-compatible):
 
-  | Reviewer | Blablador model ID (2026-12-25) | Family |
-  |---|---|---|
-  | R1 | `alias-fast` (GPT-OSS-120b) | OpenAI open-weight |
-  | R2 | `alias-large` (Qwen 3.8 Flash Next) | Alibaba Qwen |
-  | R3 | `deepseek-v4.1-flash-at-hzdr` (DeepSeek V4.1 Flash) | DeepSeek |
+  | Role | Blablador model ID (2026-12-25) | Model | Family |
+  |---|---|---|---|
+  | R1 | `GPT-OSS-120b - an open model released by OpenAI in August 2025` | GPT-OSS-120b | OpenAI (open weights) |
+  | R2 | `alias-qwen3.8-flash-next` | Qwen 3.8 Flash Next 125B | Alibaba Qwen |
+  | R3 | `deepseek-v4.1-flash-at-hzdr` | DeepSeek V4.1 Flash | DeepSeek |
+  | Judge (conflicts only, see below) | `alias-kimi-k31-pro` | Kimi K3.1 Pro | Moonshot AI |
 
-  Blablador re-points its general aliases (`alias-fast`, `alias-large`) to newer models without
-  notice. **[TO CONFIRM]** At freezing, each reviewer is pinned to a model-specific identifier
-  where one exists (e.g. `alias-qwen3.8-flash-next` for R2), and the model behind each
-  identifier is recorded from `/v1/models`. The model list is checked before every screening
-  or extraction batch; a changed model is an amendment followed by re-calibration on the seed
-  set.
+  Each role uses a model-specific identifier, not Blablador's general aliases (`alias-fast`,
+  `alias-large`), which are re-pointed to newer models without notice. GPT-OSS-120b has no
+  model-specific alias, so its full model ID is used. If an identifier disappears, the pipeline
+  stops instead of switching models. The model list (`/v1/models`) is checked before every
+  screening or extraction batch; a changed or retired model is an amendment followed by
+  re-calibration on the seed set.
 - Rate limits: requests are throttled per model on the client (`[rate_limits]` in the LLM
   configuration), below Blablador's per-key limits, and one pipeline command runs at a time.
 - Independence: each model screens every record in a fresh context, without access to the
@@ -168,9 +179,13 @@ freezing.
   downloaded outside these tiers. Records still without a full text are assessed on the
   abstract, flagged `assessment_basis: abstract_only`, and reported separately in the PRISMA
   flow and in a sensitivity analysis.
-- **[TO CONFIRM]** Licensed full texts are sent to the panel only where the publisher's
-  text-and-data-mining terms allow processing by a model hosted at a public research centre;
-  otherwise the record is assessed on the abstract or by the author.
+- Licensed full texts: only full texts under a Creative Commons licence (or another licence that
+  permits text and data mining by third parties) are sent to Blablador. Subscriber-only full
+  texts stay on FAU infrastructure: they are screened and extracted through the NHR@FAU LLM
+  gateway (FAU's own computing centre, covered by FAU's licences), each reviewer role using the
+  closest model available there; endpoint and model are stored with every vote, and agreement is
+  reported per endpoint. Without gateway access, such records are assessed on the abstract
+  (`assessment_basis: abstract_only`) and enter the abstract-only sensitivity analysis.
 - Full text: the same panel and rule, on text extracted from the retrieved report (at most
   60,000 characters; supplements are not retrieved).
 - Agreement: Fleiss' κ across the panel and pairwise Cohen's κ, reported per stage.
@@ -179,19 +194,24 @@ freezing.
 - Validation (after panel screening, by the author): the author labels a random sample of 200
   title/abstract records blind to the panel votes (sample fixed in
   `data/human_check/ta_sample.txt`) on the site's `/check/` page, plus all 1-of-3 split votes
-  at full text. Panel sensitivity and specificity are computed from the **blind** labels
-  **[TO CONFIRM]**; labels revised after seeing the votes are archived and reported alongside.
+  at full text. Panel sensitivity and specificity are computed from the **blind** labels (primary
+  analysis); labels revised after seeing the votes are archived and reported as a secondary
+  analysis.
   If title/abstract sensitivity is < 0.95, the prompt is amended and all records are
   re-screened. Labels are kept in the append-only ledger `data/human_check/labels.jsonl`. An
   author decision on a full-text split or a seed paper replaces the panel decision.
-  **[TO CONFIRM]** A second human rater labels about 50 records of the sample for a human–human
-  κ.
+  A second human rater (a co-author or a trained colleague) labels a random 50 of the 200
+  records, blind to the panel and to the author, for a human–human Cohen's κ that benchmarks
+  panel–human agreement.
 - Conflict resolution: for every full-text split and every extraction field with three
   different values, each model restates its answer with up to four verbatim quotes from the
   full text (`protocol/evidence_prompt.md`); quotes are checked against the text automatically,
-  and the author decides from the evidence on `/check/`. **[TO CONFIRM]** Whether the author may
-  delegate remaining conflicts to an LLM judge working from the same evidence; if so, the judge
-  model is named here before screening.
+  and the author decides from the evidence on `/check/`. If more than 150 conflicts are open at
+  the end of a stage, they may be delegated to the judge (a fourth model family, table above),
+  which decides only from the quoted evidence. The author audits a random 20 % (at least 30) of
+  the judge's decisions; if author and judge agree on fewer than 90 % of them, the author
+  resolves all delegated conflicts. Judge decisions are stored as `judge:<model>` and reported
+  separately.
 - Reproducibility caveat: served models are not bit-for-bit deterministic even at temperature
   0; the stored votes are the record of decision and are not regenerated. A model retired from
   the endpoint is replaced only by amendment, after re-calibration on the seed set.
@@ -208,8 +228,9 @@ both extractors.
 
 Every BOLD item separates "no" from "not reported", because the headline proportions depend on
 it. Text beyond 60,000 characters and supplementary material are not read; items are therefore
-coded "not reported in the main text", and supplements of a random subsample of 30 studies are
-checked by hand to estimate how much is missed **[TO CONFIRM]**. Whether a dataset offers
+coded "not reported in the main text". The author checks the supplements of a random sample of
+30 included studies (fixed seed) for the BOLD items (group E) and the preprocessing pipeline and
+reports the proportion of items absent from the main text but present in a supplement (95 % CI). Whether a dataset offers
 physiological recordings (item E6 below) is coded once per dataset in `protocol/datasets.yml`.
 Missing items are recorded as missing, not imputed. Authors are not contacted for the initial
 version.
@@ -243,8 +264,17 @@ age, sex, motion); D4 BOLD measurement validity; D5 generalisation (external or 
 evaluation); D6 attribution reliability (only for studies that claim biomarkers; otherwise not
 applicable); D7 transparency (code, weights, data, preprocessing). R1 and R3 rate
 independently and R2 settles disagreements; the rating is the majority, or "some concerns" if
-all three differ. **[TO CONFIRM]** Thresholds, e.g. D2 high when fewer than 100 participants
-per class in the evaluation set.
+all three differ. Pre-specified criteria:
+
+| Domain | Low | Some concerns | High |
+|---|---|---|---|
+| D1 Leakage and validation | Subject-level split; feature selection, tuning and preprocessing fitted inside the training data only (nested CV or untouched test set) | Subject-level split, but selection or tuning on all data, or unclear | No subject-level split (e.g. windows of one subject in train and test) or test data used for model selection |
+| D2 Sample size and balance | ≥ 100 participants per class (classification) or ≥ 200 (regression) in the evaluation data, and balanced data or balanced metrics | 50–99 per class (100–199 for regression), or imbalance > 1.5:1 without balanced metrics | < 50 per class (< 100 for regression) |
+| D3 Confounding | Site, age, sex and head motion handled (regressed, matched, or shown not to drive predictions) | Some of these handled | None handled, although data are multi-site or groups differ in motion |
+| D4 BOLD measurement validity | Physiological noise corrected (recorded physiology, or ICA-FIX/AROMA, CompCor) and motion handled with censoring or strict exclusion; arousal considered | Motion handled, no physiological correction | Realignment only, or denoising not reported |
+| D5 Generalisation | External dataset or leave-site-out evaluation | Multi-site pooled cross-validation with site handled | Single-site internal validation only |
+| D6 Attribution reliability (biomarker claims only) | At least one quantitative reliability test (stability across seeds, folds or sites; randomisation sanity check; faithfulness test) | Only qualitative comparison with the literature | No test |
+| D7 Transparency | Code and preprocessing available, and trained weights or data access | Code or preprocessing partly available | Neither available |
 
 ## 10. Effect measures (PRISMA 12)
 
@@ -292,9 +322,9 @@ their consistency, and the D1, D4 and D5 ratings.
   prospectively, before the first screening decision; the DOI is added here and on the Methods
   page.
 - Support and funding: none specific; language models are served by Blablador at the Jülich
-  Supercomputing Centre.
-- Competing interests: **[TO CONFIRM]** to be declared by each author (S. Bayer is affiliated
-  with Siemens Healthineers).
+  Supercomputing Centre and, for subscriber full texts, by the NHR@FAU LLM gateway.
+- Competing interests: declared by each author on the OSF registration form and in the paper.
+  S. Bayer is affiliated with Siemens Healthineers, a manufacturer of MRI systems.
 - Availability: code (`pipeline/`), search strings, decisions, extraction data and snapshots
   are public in this repository; subscriber full texts are never committed or redistributed.
 - Use of AI tools: screening, extraction and evidence quotes are produced by the LLM panel
