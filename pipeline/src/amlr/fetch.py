@@ -320,7 +320,8 @@ def crossref_subqueries(c: dict) -> list[str]:
     """Relevance queries for every AND-combination plus every phrase; results are filtered locally.
 
     rs-fMRI term × method term; then, for the fMRI-AND-connectivity branch, the first fMRI and
-    connectivity terms with each method term; then each composite phrase. Queries that differ
+    connectivity terms with each method term; then dataset name × method term; then each
+    composite phrase. Queries that differ
     only by hyphens or case are sent once (Crossref's relevance search treats them alike).
     """
 
@@ -328,6 +329,7 @@ def crossref_subqueries(c: dict) -> list[str]:
     meth = methods(c)
     queries = [f"{strip(a)} {strip(b)}" for a, b in product(c["rsfmri"], meth)]
     queries += [f"{strip(c['fmri'][0])} {strip(c['connectivity'][0])} {strip(m)}" for m in meth]
+    queries += [f"{strip(d)} {strip(m)}" for d, m in product(c["rs_datasets"], meth)]
     queries += [strip(p) for p in c["composite_phrases"]]
     seen: set[str] = set()
     out = []

@@ -1,6 +1,7 @@
 """Render the frozen concept blocks into per-source queries; count and fetch records.
 
-Logic (PROTOCOL §5): ((RSFMRI) OR ((FMRI) AND (CONNECTIVITY))) AND (DEEP_LEARNING OR FOUNDATION_MODELS) OR (PHRASES).
+Logic (PROTOCOL §5): ((RSFMRI) OR ((FMRI) AND (CONNECTIVITY)) OR (RS_DATASETS)) AND (DEEP_LEARNING OR
+FOUNDATION_MODELS) OR (PHRASES).
 Each source has its own syntax for fields, phrases, and truncation; `Syntax` captures that.
 """
 
@@ -84,6 +85,9 @@ class Syntax:
     wildcard_phrase: bool  # truncation supported inside quoted phrases
     and_: str = "AND"
     or_: str = "OR"
+    # The engine splits words at hyphens, so "resting-state fMRI" equals "resting state fMRI":
+    # send one spelling only, which keeps long queries within the servers' URL limits.
+    merge_hyphens: bool = False
 
 
 def _term(t: str, s: Syntax) -> str:
@@ -94,6 +98,9 @@ def _term(t: str, s: Syntax) -> str:
 
 
 def _block(terms: list[str], s: Syntax) -> str:
+    if s.merge_hyphens:
+        seen: set[str] = set()
+        terms = [t for t in terms if not (t.replace("-", " ").lower() in seen or seen.add(t.replace("-", " ").lower()))]
     return "(" + f" {s.or_} ".join(_term(t, s) for t in terms) + ")"
 
 
@@ -104,13 +111,15 @@ def methods(c: dict) -> list[str]:
 
 
 def render(c: dict, s: Syntax) -> str:
-    # (RSFMRI OR (FMRI AND CONNECTIVITY)) AND (DEEP_LEARNING OR FOUNDATION_MODELS) OR COMPOSITE_PHRASES
-    population = f"({_block(c['rsfmri'], s)} {s.or_} ({_block(c['fmri'], s)} {s.and_} {_block(c['connectivity'], s)}))"
+    # (RSFMRI OR (FMRI AND CONNECTIVITY) OR RS_DATASETS) AND (DEEP_LEARNING OR FOUNDATION_MODELS)
+    # OR COMPOSITE_PHRASES
+    population = (f"({_block(c['rsfmri'], s)} {s.or_} ({_block(c['fmri'], s)} {s.and_} {_block(c['connectivity'], s)})"
+                  f" {s.or_} {_block(c['rs_datasets'], s)})")
     return f"({population} {s.and_} {_block(methods(c), s)}) {s.or_} {_block(c['composite_phrases'], s)}"
 
 
 def render_arxiv(c: dict) -> list[str]:
-    """The arXiv query as three sub-queries that together have the logic of render().
+    """The arXiv query as four sub-queries that together have the logic of render().
 
     The arXiv API answers the full query with HTTP 400: it is longer and more deeply nested than
     what the API accepts. Each sub-query stays below the size of the original review's working
@@ -123,16 +132,19 @@ def render_arxiv(c: dict) -> list[str]:
         f"{b(c['rsfmri'])} {s.and_} {b(c['deep_learning'])}",
         f"({b(c['rsfmri'])} {s.and_} {b(c['foundation_models'])}) {s.or_} {b(c['composite_phrases'])}",
         f"{b(c['fmri'])} {s.and_} {b(c['connectivity'])} {s.and_} {b(methods(c))}",
+        f"{b(c['rs_datasets'])} {s.and_} {b(methods(c))}",
     ]
 
 
 SYNTAX = {
     # OpenAlex stems search terms and has no truncation operator.
-    "openalex": Syntax(field=lambda t: t, wildcard_word=False, wildcard_phrase=False),
-    "arxiv": Syntax(field=lambda t: f"(ti:{t} OR abs:{t})", wildcard_word=True, wildcard_phrase=False),
+    "openalex": Syntax(field=lambda t: t, wildcard_word=False, wildcard_phrase=False, merge_hyphens=True),
+    "arxiv": Syntax(field=lambda t: f"(ti:{t} OR abs:{t})", wildcard_word=True, wildcard_phrase=False, merge_hyphens=True),
     "pubmed": Syntax(field=lambda t: f"{t}[tiab]", wildcard_word=True, wildcard_phrase=True),
-    "hal": Syntax(field=lambda t: f"(title_t:{t} OR abstract_t:{t})", wildcard_word=True, wildcard_phrase=False),
-    "europepmc_biorxiv": Syntax(field=lambda t: f"(TITLE:{t} OR ABSTRACT:{t})", wildcard_word=True, wildcard_phrase=False),
+    "hal": Syntax(field=lambda t: f"(title_t:{t} OR abstract_t:{t})", wildcard_word=True, wildcard_phrase=False,
+                  merge_hyphens=True),
+    "europepmc_biorxiv": Syntax(field=lambda t: f"(TITLE:{t} OR ABSTRACT:{t})", wildcard_word=True,
+                                wildcard_phrase=False, merge_hyphens=True),
     # NASA ADS was dropped from the sources (PROTOCOL.md §4); ads_url() and count("ads") remain
     # for a later amendment.
 }
@@ -162,9 +174,9 @@ def render_ieee(c: dict) -> list[str]:
     """IEEE Xplore Command Search strings (Abstract field), within its 25-term / 10-wildcard limits.
 
     No wildcards are used: terms rely on IEEE's plural matching. Long blocks are split into
-    OR-ed sub-clauses of ≤ 25 terms. Three queries together cover the logic of render():
+    OR-ed sub-clauses of ≤ 25 terms. Four queries together cover the logic of render():
     rs-fMRI AND deep learning; (rs-fMRI AND foundation models) OR composite phrases;
-    fMRI AND connectivity AND methods.
+    fMRI AND connectivity AND methods; resting-state datasets AND methods.
     """
 
     def term(t: str, wild: bool) -> str:
@@ -181,10 +193,11 @@ def render_ieee(c: dict) -> list[str]:
     q2 = (f"({clause(c['rsfmri'], False)} AND {clause(c['foundation_models'], False)}) OR "
           f"{clause(c['composite_phrases'], False)}")
     q3 = f"{clause(c['fmri'], False)} AND {clause(c['connectivity'], False)} AND {clause(methods(c), False)}"
-    for q in (q1, q2, q3):
+    q4 = f"{clause(c['rs_datasets'], False)} AND {clause(methods(c), False)}"
+    for q in (q1, q2, q3, q4):
         if q.count("*") > IEEE_MAX_WILDCARDS:
             raise ValueError(f"IEEE query has {q.count('*')} wildcards (limit {IEEE_MAX_WILDCARDS})")
-    return [q1, q2, q3]
+    return [q1, q2, q3, q4]
 
 
 ADS_TOKEN_FILE = Path.home() / ".config" / "amlr" / "ads_token"
@@ -321,7 +334,7 @@ def matches(c: dict, text: str) -> bool:
 
     toks = _tokens(text)
     any_ = lambda block: any(_term_in(t, toks) for t in c[block])
-    population = any_("rsfmri") or (any_("fmri") and any_("connectivity"))
+    population = any_("rsfmri") or (any_("fmri") and any_("connectivity")) or any_("rs_datasets")
     return ((population and (any_("deep_learning") or any_("foundation_models")))
             or any_("composite_phrases"))
 

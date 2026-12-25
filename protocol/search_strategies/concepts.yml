@@ -2,10 +2,13 @@
 # per-source syntax and writes dated <source>-<YYYY-MM-DD>.txt records next to this file.
 # Status: DRAFT (to be peer-reviewed with PRESS 2015 before freezing).
 # Logic (amlr.search.render):
-#   (rsfmri OR (fmri AND connectivity)) AND (deep_learning OR foundation_models)
+#   (rsfmri OR (fmri AND connectivity) OR rs_datasets) AND (deep_learning OR foundation_models)
 #   OR composite_phrases
 # The fmri-AND-connectivity branch catches functional-connectivity studies whose title and
 # abstract never say "resting" (e.g. "functional connectivity networks ... from fMRI").
+# rs_datasets names resting-state datasets that abstracts often give instead of the modality.
+# Added after pilot 1 (2026-12-25, seed recall 13/15): Parisot 2018 and Heinsfeld 2018 name
+# only ABIDE; Kim 2021 (STAGIN) says "functional neuroimaging", not fMRI.
 
 rsfmri:
   - "resting state fMRI"
@@ -36,6 +39,15 @@ fmri:
   - "functional MRI"
   - "functional magnetic resonance"
   - "BOLD"
+  - "functional neuroimaging"      # pilot 1: Kim 2021 (STAGIN)
+  - "functional brain imaging"     # pilot 1: Heinsfeld 2018
+
+rs_datasets:                       # resting-state fMRI datasets (pilot 1: Parisot 2018, Heinsfeld 2018)
+  - "ABIDE"
+  - "Autism Brain Imaging Data Exchange"
+  - "ADHD-200"
+  - "ADHD200"
+  - "REST-meta-MDD"
 
 connectivity:
   - "functional connectivity"

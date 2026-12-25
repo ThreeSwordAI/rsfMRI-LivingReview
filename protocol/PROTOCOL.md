@@ -91,10 +91,12 @@ Date coverage: database inception to the run date. Language: English.
 ## 5. Search strategy (PRISMA 7)
 
 Concept blocks live in `search_strategies/concepts.yml`. The logic is
-`(RS-FMRI OR (FMRI AND CONNECTIVITY)) AND (DEEP-LEARNING OR FOUNDATION-MODEL) OR
-COMPOSITE-PHRASES`; the fMRI-and-connectivity branch catches functional-connectivity studies
-whose title and abstract do not say "resting", and the composite phrases name key models
-(BrainLM, Brain-JEPA, BrainMass, BrainGNN, BrainGB, Brain Network Transformer, BrainNetCNN).
+`(RS-FMRI OR (FMRI AND CONNECTIVITY) OR RS-DATASETS) AND (DEEP-LEARNING OR FOUNDATION-MODEL)
+OR COMPOSITE-PHRASES`. The fMRI-and-connectivity branch catches functional-connectivity
+studies whose title and abstract do not say "resting"; the dataset branch catches abstracts
+that name a resting-state dataset (ABIDE, ADHD-200, REST-meta-MDD) instead of the modality; the
+composite phrases name key models (BrainLM, Brain-JEPA, BrainMass, BrainGNN, BrainGB, Brain
+Network Transformer, BrainNetCNN).
 `amlr search` renders the per-source syntax and writes one dated file per source and run
 (`search_strategies/<source>-<YYYY-MM-DD>.txt`) with the exact query string, run timestamp,
 record count and SHA-256 of the raw payload. Sources without server-side Boolean search
@@ -110,6 +112,12 @@ Sensitivity checks before freezing:
    `PICO.md`; the fraction retrieved is reported, and terms are added for systematic misses.
 
 Hit counts per source (`amlr search-count`) are recorded at freezing.
+
+Search development (pilot 1, 2026-12-25, before deduplication): OpenAlex 6,628, PubMed 2,890,
+arXiv 661 (sum of the sub-queries), bioRxiv and medRxiv 289, HAL 60; seed recall 13/15. The
+misses were traced to abstracts that name only the dataset (Parisot et al. 2018; Heinsfeld et
+al. 2018, found by PubMed only) or say "functional neuroimaging" instead of fMRI (Kim et al.
+2021); the dataset block and two fMRI terms were added.
 
 Peer review of the search: PRESS 2015 checklist by a second person (S. Bhat or S. Bayer) before
 freezing.
