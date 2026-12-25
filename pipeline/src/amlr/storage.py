@@ -27,10 +27,31 @@ def locked(path: Path) -> Iterator[None]:
     """Exclusive advisory lock on `<path>.lock`, so concurrent pipeline steps serialize their
     read-modify-write of the same corpus file instead of overwriting each other."""
 
-    import fcntl
-
     lock = path.with_name(path.name + ".lock")
     lock.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import fcntl
+    except ImportError:  # Windows has no fcntl: an atomic lock directory does the same job
+        import time
+
+        lockdir = path.with_name(path.name + ".lockdir")
+        while True:
+            try:
+                lockdir.mkdir()
+                break
+            except FileExistsError:
+                try:  # a lock left behind by a killed process is cleared after 10 minutes
+                    if time.time() - lockdir.stat().st_mtime > 600:
+                        lockdir.rmdir()
+                        continue
+                except OSError:
+                    pass
+                time.sleep(0.2)
+        try:
+            yield
+        finally:
+            lockdir.rmdir()
+        return
     with lock.open("w") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
         try:

@@ -37,7 +37,7 @@ PDF_DIR = REPO_ROOT / "docs"
 TEXT_DIR = REPO_ROOT / "data" / "fulltext_text"
 LEDGER = REPO_ROOT / "data" / "fulltext" / "acquisition.jsonl"
 MIN_PDF_BYTES = 10_000
-UA = f"amlr/0.0.1 (+https://github.com/akmaier/ActiveMatterLivingReview; mailto:{MAILTO})"
+UA = f"amlr/0.0.1 (+https://github.com/ThreeSwordAI/rsfMRI-LivingReview; mailto:{MAILTO})"
 
 _last: dict[str, float] = {}
 _locks: dict[str, threading.Lock] = {}

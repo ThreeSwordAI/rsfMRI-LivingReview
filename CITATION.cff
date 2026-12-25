@@ -1,25 +1,22 @@
 cff-version: 1.2.0
 message: "If you use this living review, please cite it as below."
-title: "A Living Systematic Review of Robotic Active Matter"
+title: "Deep Learning and Foundation Models for rs-fMRI-Based Prediction: A Living Systematic Review"
 abstract: >-
-  A PRISMA 2020 living systematic review of robotic realizations and
-  theoretical models of active matter. The repository hosts the pipeline
-  that discovers, deduplicates, screens, and extracts data from the
-  literature; a companion Jekyll website that renders the current corpus,
-  PRISMA flow, and change log; and the REVTeX source for a manuscript
-  targeted at Reviews of Modern Physics.
+  A PRISMA 2020 living systematic review of deep learning and foundation models for rs-fMRI-based prediction. The repository hosts the pipeline that searches, deduplicates, screens and extracts
+  the literature with an LLM panel under human validation, a companion website with the corpus
+  and PRISMA flow, and the manuscript source.
 type: dataset
 authors:
-  - family-names: Maier
-    given-names: Andreas
-    email: andreas.maier@fau.de
-    affiliation: Friedrich-Alexander-Universität Erlangen-Nürnberg
-repository-code: "https://github.com/akmaier/ActiveMatterLivingReview"
-url: "https://akmaier.github.io/ActiveMatterLivingReview/"
+  - family-names: Chowdhury
+    given-names: Mahfuzur Rahman
+    affiliation: "Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg"
+  # Co-authors to be added after the scope meeting.
+repository-code: "https://github.com/ThreeSwordAI/rsfMRI-LivingReview"
+url: "https://threeswordai.github.io/rsfMRI-LivingReview/"
 license: CC-BY-4.0
 keywords:
-  - active matter
-  - robotic swarms
+  - resting-state fMRI
+  - deep learning
+  - foundation models
   - PRISMA 2020
   - living review
-  - soft matter

@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ("title", "year", "why")
 DOI = re.compile(r"^10\.\d{4,9}/\S+$")
 ARXIV = re.compile(r"^(\d{4}\.\d{4,5})(v\d+)?$")
-MAILTO = "andreas.maier@fau.de"
+MAILTO = os.environ.get("AMLR_MAILTO", "")  # repository secret, set in submissions.yml
 
 
 def norm(s: str) -> str:

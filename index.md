@@ -1,20 +1,20 @@
 ---
 layout: page
-title: "Robotic active matter: a living review"
+title: "rs-fMRI and deep learning: a living review"
 ---
 
 {% assign counts = site.data.prisma_counts %}
-<p class="home-lead">A living systematic review (PRISMA 2020) of physical collectives of interacting robots and
-programmable active particles: <strong>{{ counts.included_studies }}</strong> included studies, snapshot
-{{ counts.snapshot_date }}. Arrange the taxonomy below by any of the extracted attributes, or
-<a href="{{ '/contribute/' | relative_url }}">propose a paper</a> we missed.</p>
+<p class="home-lead">A living systematic review (PRISMA 2020) of deep learning and foundation models for
+prediction from resting-state fMRI, including the reliability of their attributions and how studies
+handle the non-neural parts of the BOLD signal.{% if counts %} <strong>{{ counts.included_studies }}</strong>
+included studies, snapshot {{ counts.snapshot_date }}.{% else %} The protocol is in preparation.{% endif %}</p>
 
-{% include taxonomy.html %}
+{% if counts %}{% include taxonomy.html %}{% endif %}
 
 ## About this review
 
-The companion manuscript is being prepared for *Reviews of Modern Physics*. Every number on this
-site comes from the same corpus the paper cites and is regenerated with each update.
+Every number on this site comes from the same corpus the manuscript cites and is regenerated with
+each update.
 
 - [**Corpus**]({{ "/corpus/" | relative_url }}): all included studies with their extracted data.
 - [**PRISMA flow**]({{ "/prisma/" | relative_url }}): identification, screening and inclusion counts.
@@ -25,4 +25,4 @@ site comes from the same corpus the paper cites and is regenerated with each upd
 
 ## How to cite
 
-See [`CITATION.cff`](https://github.com/akmaier/ActiveMatterLivingReview/blob/main/CITATION.cff).
+See [`CITATION.cff`](https://github.com/ThreeSwordAI/rsfMRI-LivingReview/blob/main/CITATION.cff).

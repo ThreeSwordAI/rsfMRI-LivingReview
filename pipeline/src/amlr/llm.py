@@ -14,6 +14,7 @@ import http.client
 import json
 import os
 import re
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -62,6 +63,35 @@ def load_panel() -> dict[str, str]:
 PANEL: dict[str, str] = load_panel()
 
 
+def load_rate_limits() -> dict[str, float]:
+    """Requests per minute per model string from `[rate_limits]` of the LLM config ("default" = any
+    other model). Empty table = no client-side throttling (the NHR@FAU behaviour)."""
+
+    path = _config_path()
+    if not path.exists():
+        return {}
+    with path.open("rb") as fh:
+        return {str(k): float(v) for k, v in tomllib.load(fh).get("rate_limits", {}).items()}
+
+
+RATE_LIMITS: dict[str, float] = load_rate_limits()
+_slot_lock = threading.Lock()
+_next_slot: dict[str, float] = {}
+
+
+def throttle(model: str) -> None:
+    """Wait for this model's next free request slot, so all threads together stay under its limit."""
+
+    rpm = RATE_LIMITS.get(model, RATE_LIMITS.get("default", 0.0))
+    if rpm <= 0:
+        return
+    with _slot_lock:
+        now = time.monotonic()
+        slot = max(now, _next_slot.get(model, 0.0))
+        _next_slot[model] = slot + 60.0 / rpm
+    time.sleep(max(0.0, slot - now))
+
+
 def _credentials() -> tuple[str, str]:
     for name in _ENV_KEYS:
         if os.environ.get(name, "").strip():
@@ -92,6 +122,7 @@ def chat(client: RRZEClient, system: str, user: str, *, max_tokens: int = 4096,
 
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     for attempt in range(retries + 1):
+        throttle(client.model)
         try:
             return client.chat(messages, temperature=0.0, max_tokens=max_tokens)
         except RRZERateLimit as e:

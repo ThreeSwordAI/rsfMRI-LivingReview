@@ -20,6 +20,8 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml==6.0.2
       - name: Validate the submitted files
+        env:
+          AMLR_MAILTO: ${{ secrets.AMLR_MAILTO }}
         run: |
           files=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD" -- 'submissions/*.yml' 'submissions/*.yaml')
           python scripts/validate_submissions.py $files

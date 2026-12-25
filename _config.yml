@@ -1,10 +1,10 @@
-title: "Active Matter Living Review"
+title: "rs-fMRI Living Review"
 description: >-
-  A PRISMA 2020 living systematic review of robotic active matter.
-author: "Andreas Maier"
-# Project site: served under /ActiveMatterLivingReview/ on GitHub Pages.
-url: "https://akmaier.github.io"
-baseurl: "/ActiveMatterLivingReview"
+  A PRISMA 2020 living systematic review of deep learning and foundation models for rs-fMRI-based prediction.
+author: "Mahfuzur Rahman Chowdhury"
+# Project site: served under /rsfMRI-LivingReview/ on GitHub Pages.
+url: "https://threeswordai.github.io"
+baseurl: "/rsfMRI-LivingReview"
 
 theme: minima
 plugins:

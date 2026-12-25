@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  var REPO = "akmaier/ActiveMatterLivingReview";
+  var REPO = "ThreeSwordAI/rsfMRI-LivingReview";
   var form = document.getElementById("sub");
   if (!form) return;
   var $ = function (id) { return document.getElementById(id); };

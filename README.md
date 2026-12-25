@@ -1,41 +1,15 @@
-# Active Matter Living Review
+# rs-fMRI Living Review
 
-A PRISMA 2020 **living systematic review** of **robotic active matter**.
+A PRISMA 2020 living systematic review of deep learning and foundation models for rs-fMRI-based prediction. The review also records how reliable the models' attributions are and how studies
+handle the non-neural parts of the BOLD signal (physiology, motion, global signal, arousal).
 
-The repo is three artefacts in one:
+Forked from [akmaier/ActiveMatterLivingReview](https://github.com/akmaier/ActiveMatterLivingReview);
+the pipeline (`pipeline/`, the `amlr` package), the website and the manuscript template come from there.
 
-1. A reproducible **pipeline** (`pipeline/`, the `amlr` Python package)
-   that queries OpenAlex, SemOpenAlex, Crossref, arXiv, bioRxiv, PubMed,
-   IEEE Xplore, HAL, NASA ADS, and Google Scholar; deduplicates;
-   round-trips through ASReview for screening; and extracts a structured
-   set of data items per included study.
-2. A companion **website** (Jekyll, served by GitHub Pages at the repo
-   root) that renders the current corpus, the PRISMA 2020 flow, and a
-   change log. See `_pages/`.
-3. The **manuscript source** (`paper/`, REVTeX 4.2 with the `rmp`
-   option) targeted at *Reviews of Modern Physics*.
+- Website: <https://threeswordai.github.io/rsfMRI-LivingReview/>
+- Status: setting up; the protocol is in preparation and will be registered on OSF before screening.
 
-## Status
-
-First review cycle complete (2026-10-11 to 2026-10-17): 489 included studies, author-validated
-panel (sensitivity 1.00 on the 200-record sample), conflicts adjudicated, manuscript drafted.
-
-- Protocol frozen with SHA-256 manifests in `protocol/freeze-*.json`
-  (amendments logged in `protocol/PROTOCOL.md`); registered on OSF: [doi:10.17605/OSF.IO/G7C8D](https://doi.org/10.17605/OSF.IO/G7C8D).
-- Searches run in OpenAlex, NASA ADS, PubMed, IEEE Xplore, arXiv, Crossref,
-  HAL and bioRxiv (via Europe PMC). Exact queries, counts and payload hashes:
-  `protocol/search_strategies/`.
-- Screening and extraction by a three-LLM panel on the NHR@FAU gateway; every
-  vote is in `data/screening/` and `data/extraction/`. Latest counts:
-  [PRISMA flow](https://akmaier.github.io/ActiveMatterLivingReview/prisma/).
-- Author validation (blind title/abstract sample, full-text splits, extraction
-  conflicts, seed papers) runs on the site's
-  [human-check page](https://akmaier.github.io/ActiveMatterLivingReview/check/);
-  exports are imported with `amlr human-import`.
-- Manuscript prose is drafted by Codex and, since 2026-10-17, ChatGPT (drafting log in
-  `paper/drafts/`) and reviewed by the authors; `cd paper && make paper` builds it.
-- Propose a missing paper: <https://akmaier.github.io/ActiveMatterLivingReview/contribute/>
-  (one YAML file in `submissions/` per pull request; checked automatically).
+The original instructions for running the pipeline follow.
 
 ## Create your own living review from a fork
 
