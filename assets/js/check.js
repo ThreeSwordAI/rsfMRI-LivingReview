@@ -31,20 +31,50 @@
     "I5 English; any publication date"
   ];
   var FIELD_HELP = {
-    platform_class: "Platform class",
-    propulsion: "Propulsion",
-    control_architecture: "Control architecture",
-    agreement: "Theory–experiment agreement",
-    n_agents_min: "Smallest number of agents in hardware experiments",
-    n_agents_max: "Largest number of agents in hardware experiments",
-    n_independent_runs: "Independent experimental repetitions",
-    agent_size_mm: "Characteristic agent size (mm)",
-    "rob.D1_replication": "Risk of bias D1 · replication",
-    "rob.D2_agent_heterogeneity": "Risk of bias D2 · agent heterogeneity",
-    "rob.D3_finite_size_and_boundaries": "Risk of bias D3 · finite size and boundaries",
-    "rob.D4_measurement_validity": "Risk of bias D4 · measurement validity",
-    "rob.D5_data_code_availability": "Risk of bias D5 · data and code availability",
-    "rob.D6_quantitative_theory_comparison": "Risk of bias D6 · quantitative theory comparison"
+    task_type: "Prediction task",
+    is_foundation_model: "Foundation model",
+    pretraining: "Pretraining",
+    adaptation: "Adaptation of the pretrained model",
+    validation_scheme: "Validation scheme",
+    subject_level_split: "Subject-level split",
+    external_validation: "External validation",
+    harmonisation: "Site harmonisation",
+    linear_baseline: "Against a linear baseline",
+    uncertainty_reported: "Uncertainty reported",
+    code_available: "Code available",
+    weights_available: "Weights available",
+    data_available: "Data available",
+    biomarker_claim: "Biomarker claim",
+    physio_recorded: "Physiology recorded",
+    gsr: "Global signal regression",
+    structural_connectome_input: "Structural connectome input",
+    tractography: "Tractography",
+    tractography_filtering: "Tractography filtering",
+    condition: "Condition",
+    datasets: "Datasets",
+    input_modalities: "Other inputs",
+    architecture: "Architecture",
+    input_representation: "Input representation",
+    ssl_objective: "Self-supervised objective",
+    confound_control: "Confounds controlled",
+    preprocessing_pipeline: "Preprocessing pipeline",
+    attribution_method: "Attribution method",
+    attribution_level: "Attribution level",
+    attribution_reliability_tests: "Attribution reliability tests",
+    physio_correction: "Physiological correction",
+    motion_handling: "Motion handling",
+    arousal_control: "Arousal control",
+    n_subjects: "Participants (main experiment)",
+    n_sites: "Sites (main experiment)",
+    pretraining_n_scans: "Pretraining scans",
+    tr_s: "TR (s)",
+    "rob.D1_leakage_validation": "Risk of bias D1 · leakage and validation",
+    "rob.D2_sample_size_balance": "Risk of bias D2 · sample size and balance",
+    "rob.D3_confounding": "Risk of bias D3 · confounding",
+    "rob.D4_bold_validity": "Risk of bias D4 · BOLD measurement validity",
+    "rob.D5_generalisation": "Risk of bias D5 · generalisation",
+    "rob.D6_attribution_reliability": "Risk of bias D6 · attribution reliability",
+    "rob.D7_transparency": "Risk of bias D7 · transparency"
   };
 
   var data = null;
@@ -364,12 +394,13 @@
     out += abstractHtml(it);
     var c = it.context || {};
     out += '<dl class="hc-context">' +
-      "<dt>Platform</dt><dd>" + esc(human(c.platform_class)) + (c.platform_name ? " · " + esc(c.platform_name) : "") + "</dd>" +
-      "<dt>Agents</dt><dd>" + esc(human(c.n_agents_min)) + " – " + esc(human(c.n_agents_max)) + "</dd>" +
-      "<dt>Control</dt><dd>" + esc(human(c.control_architecture)) + "</dd>" +
-      "<dt>Phenomena</dt><dd>" + esc(human(c.phenomena)) + "</dd>" +
-      "<dt>Theory</dt><dd>" + esc(human(c.theory_compared)) + " · agreement " + esc(human(c.agreement)) + "</dd>" +
-      "<dt>Environment</dt><dd>" + esc(c.environment || "not reported") + "</dd>" +
+      "<dt>Task</dt><dd>" + esc(human(c.task_type)) + "</dd>" +
+      "<dt>Condition</dt><dd>" + esc(human(c.condition)) + "</dd>" +
+      "<dt>Data</dt><dd>" + esc(human(c.datasets)) + " · " + esc(human(c.n_subjects)) + " participants</dd>" +
+      "<dt>Model</dt><dd>" + esc(human(c.architecture)) + (c.model_name ? " · " + esc(c.model_name) : "") +
+        (c.is_foundation_model ? " · foundation model" : "") + "</dd>" +
+      "<dt>Validation</dt><dd>" + esc(human(c.validation_scheme)) + "</dd>" +
+      "<dt>Main result</dt><dd>" + esc(c.primary_result || "not reported") + "</dd>" +
       "<dt>Notes (R1)</dt><dd>" + esc(c.notes || "") + "</dd>" +
       "<dt>Notes (R3)</dt><dd>" + esc(c.notes_alt || "") + "</dd></dl>";
     it.fields.forEach(function (f, fi) {

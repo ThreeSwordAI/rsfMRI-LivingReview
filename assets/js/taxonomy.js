@@ -10,7 +10,7 @@
   var d3 = window.d3;
   var DUR = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
   var MAX_CHILDREN = 12;
-  var DEFAULT = ["platform_class", "phenomena", "theory_compared"];
+  var DEFAULT = ["architecture", "task_type", "validation_scheme"];
 
   var data, facets, byId, levels = [], tree, svg, gLinks, gNodes, color, selected = null;
   var expanded = {}; // path -> bool (user toggles survive re-grouping where paths survive)
@@ -265,7 +265,7 @@
     var free = facets.filter(function (f) { return levels.indexOf(f.id) < 0; }).map(function (f) {
       return '<li><button type="button" class="tx-chip add" data-act="add" data-id="' + f.id + '">+ ' + esc(f.label) + "</button></li>";
     }).join("");
-    box.innerHTML = '<div class="tx-row"><span class="tx-h">Search</span><input type="search" class="tx-search" placeholder="title, platform, phenomenon, theory… e.g. kilobot, hexbug, odd elastic" value="' + esc(query) + '" aria-label="Search the included studies"><span class="tx-hits"></span></div>' +
+    box.innerHTML = '<div class="tx-row"><span class="tx-h">Search</span><input type="search" class="tx-search" placeholder="title, model, dataset… e.g. BrainGNN, ABIDE, transformer" value="' + esc(query) + '" aria-label="Search the included studies"><span class="tx-hits"></span></div>' +
       '<div class="tx-row"><span class="tx-h">Levels</span><ol class="tx-chosen">' + chosen +
       '</ol></div><div class="tx-row"><span class="tx-h">Add</span><ul class="tx-free">' + free + "</ul>" +
       '<button type="button" class="tx-reset" data-act="reset">Reset</button> <button type="button" class="tx-reset" data-act="fold">Fold all</button></div>';

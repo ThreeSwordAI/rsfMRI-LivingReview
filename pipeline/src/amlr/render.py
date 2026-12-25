@@ -26,10 +26,12 @@ def write_corpus_yml(records: Iterable[dict], out: Path | None = None) -> Path:
             "title": r.get("title"),
             "authors": "; ".join(r.get("authors", []) or []),
             "venue": r.get("venue"),
-            "platform": ((r.get("extraction") or {}).get("platform_class") or "").replace("_", " ") or None,
-            "platform_name": (r.get("extraction") or {}).get("platform_name"),
-            "agents": (r.get("extraction") or {}).get("n_agents_max"),
-            "phenomena": ", ".join(p.replace("_", " ") for p in (r.get("extraction") or {}).get("phenomena") or []),
+            "task": ((r.get("extraction") or {}).get("task_type") or "").replace("_", " ") or None,
+            "architecture": ", ".join(a.replace("_", " ") for a in (r.get("extraction") or {}).get("architecture") or []),
+            "model_name": (r.get("extraction") or {}).get("model_name"),
+            "foundation_model": (r.get("extraction") or {}).get("is_foundation_model") is True,
+            "n": (r.get("extraction") or {}).get("n_subjects"),
+            "datasets": ", ".join(d.replace("_", " ") for d in (r.get("extraction") or {}).get("datasets") or []),
             "abstract_only": r.get("assessment_basis") == "abstract_only",
             "doi": r.get("doi"),
         }
@@ -53,12 +55,18 @@ def write_bibtex(records: Iterable[dict], out: Path | None = None) -> Path:
     return out
 
 
-SNAPSHOT_FIELDS = ["platform_class", "platform_name", "n_agents_min", "n_agents_max", "agent_size_mm",
-                   "propulsion", "interaction_modality", "control_architecture", "environment", "phenomena",
-                   "observables", "theory_compared", "agreement", "n_independent_runs", "code_available",
-                   "data_available", "rob.D1_replication", "rob.D2_agent_heterogeneity",
-                   "rob.D3_finite_size_and_boundaries", "rob.D4_measurement_validity",
-                   "rob.D5_data_code_availability", "rob.D6_quantitative_theory_comparison", "notes"]
+SNAPSHOT_FIELDS = ["task_type", "condition", "datasets", "n_subjects", "n_sites", "input_modalities",
+                   "model_name", "architecture", "input_representation", "parcellation", "is_foundation_model",
+                   "pretraining", "ssl_objective", "pretraining_n_scans", "adaptation", "validation_scheme",
+                   "subject_level_split", "external_validation", "confound_control", "harmonisation",
+                   "linear_baseline", "uncertainty_reported", "code_available", "weights_available",
+                   "data_available", "preprocessing_pipeline", "primary_result", "attribution_method",
+                   "attribution_level", "biomarker_claim", "attribution_reliability_tests", "physio_recorded",
+                   "physio_correction", "motion_handling", "denoising_text", "gsr", "arousal_control", "tr_s",
+                   "tr_text", "frequency_band", "structural_connectome_input", "tractography",
+                   "tractography_filtering", "rob.D1_leakage_validation", "rob.D2_sample_size_balance",
+                   "rob.D3_confounding", "rob.D4_bold_validity", "rob.D5_generalisation",
+                   "rob.D6_attribution_reliability", "rob.D7_transparency", "notes"]
 
 
 def _cell(v) -> str:
@@ -166,14 +174,16 @@ def _bibkey(r: dict) -> str:
 # Facets of the reconfigurable taxonomy (/taxonomy/). Multi-label facets place a study under every
 # label it carries, so counts at one level can sum to more than the parent.
 TAXONOMY_FACETS = {
-    "platform_class": ("Platform", False),
-    "phenomena": ("Phenomenon", True),
-    "theory_compared": ("Theory compared", True),
-    "control_architecture": ("Control", False),
-    "interaction_modality": ("Interaction", True),
-    "propulsion": ("Propulsion", False),
-    "agreement": ("Theory agreement", False),
-    "scale": ("Collective size", False),
+    "architecture": ("Architecture", True),
+    "task_type": ("Task", False),
+    "condition": ("Condition", True),
+    "is_foundation_model": ("Foundation model", False),
+    "validation_scheme": ("Validation", False),
+    "gsr": ("Global signal regression", False),
+    "physio_correction": ("Physiological correction", True),
+    "attribution_reliability_tests": ("Attribution reliability test", True),
+    "datasets": ("Dataset", True),
+    "scale": ("Sample size", False),
     "period": ("Period", False),
 }
 
@@ -183,7 +193,7 @@ def _scale(n) -> str:
         n = int(n)
     except (TypeError, ValueError):
         return "not reported"
-    return "2–9 agents" if n < 10 else "10–99 agents" if n < 100 else "100–999 agents" if n < 1000 else "≥ 1000 agents"
+    return "< 100 participants" if n < 100 else "100–999 participants" if n < 1000 else "1,000–9,999 participants" if n < 10000 else "≥ 10,000 participants"
 
 
 def _period(y) -> str:
@@ -204,17 +214,18 @@ def write_taxonomy_json(records: Iterable[dict], out: Path | None = None) -> Pat
         facets = {}
         for f, (_, multi) in TAXONOMY_FACETS.items():
             if f == "scale":
-                v = _scale(e.get("n_agents_max"))
+                v = _scale(e.get("n_subjects"))
             elif f == "period":
                 v = _period(r.get("year"))
             else:
                 v = e.get(f)
             vals = (v or []) if multi else [v]
-            vals = [str(x).replace("_", " ") for x in vals if x not in (None, "", "none")] or ["not reported"]
+            vals = [("yes" if x is True else "no" if x is False else str(x).replace("_", " "))
+                    for x in vals if x not in (None, "", "none")] or ["not reported"]
             facets[f] = vals
         studies.append({"key": keys[r["id"]], "title": r.get("title"), "year": r.get("year"),
-                        "doi": r.get("doi"), "platform_name": e.get("platform_name"),
-                        "n": e.get("n_agents_max"), "abstract_only": r.get("assessment_basis") == "abstract_only",
+                        "doi": r.get("doi"), "platform_name": e.get("model_name"),
+                        "n": e.get("n_subjects"), "abstract_only": r.get("assessment_basis") == "abstract_only",
                         "f": facets})
     meta = {"facets": [{"id": f, "label": lab, "multi": multi} for f, (lab, multi) in TAXONOMY_FACETS.items()],
             "studies": studies, "snapshot": date.today().isoformat()}
@@ -243,15 +254,18 @@ def write_known_records(records: Iterable[dict], out: Path | None = None) -> Pat
     return out
 
 
-PLATFORM_LABELS = {
-    "wheeled_or_legged_swarm_robots": "Wheeled or legged swarm robots",
-    "other": "Other platforms",
-    "robotic_micro_nano_agents": "Robotic micro- and nano-agents",
-    "vibration_driven_robots": "Vibration-driven robots",
-    "modular_or_self_reconfigurable_robots": "Modular or self-reconfigurable robots",
-    "feedback_controlled_active_colloids": "Feedback-controlled active colloids",
-    "smarticles_or_granular_robots": "Smarticles or granular robots",
-    "robotic_metamaterial_or_active_solid": "Robotic metamaterials or active solids",
+PLATFORM_LABELS = {  # table rows: the study's architecture (several architectures -> hybrid)
+    "mlp": "Multilayer perceptrons",
+    "cnn": "Convolutional networks",
+    "rnn": "Recurrent networks",
+    "gnn": "Graph neural networks",
+    "transformer": "Transformers",
+    "graph_transformer": "Graph transformers",
+    "autoencoder_vae": "Autoencoders",
+    "gan": "Generative adversarial networks",
+    "state_space": "State-space models",
+    "hybrid": "Hybrid or several architectures",
+    "other": "Other architectures",
     "": "Not classified",
 }
 
@@ -266,7 +280,8 @@ def write_platform_table(records: Iterable[dict], out: Path | None = None) -> Pa
     keys = bibkeys(included)
     groups: dict[str, list[str]] = {}
     for r in sorted(included, key=lambda r: (r.get("year") or 0, keys[r["id"]])):
-        groups.setdefault((r.get("extraction") or {}).get("platform_class") or "", []).append(keys[r["id"]])
+        arch = (r.get("extraction") or {}).get("architecture") or []
+        groups.setdefault(arch[0] if len(arch) == 1 else ("hybrid" if arch else ""), []).append(keys[r["id"]])
     order = sorted(groups, key=lambda g: (-len(groups[g]), g == ""))
     rows = [f"{PLATFORM_LABELS.get(g, g.replace('_', ' '))} & {len(groups[g])} & \\cite{{{','.join(groups[g])}}} \\\\"
             for g in order]
@@ -281,6 +296,6 @@ def write_platform_table(records: Iterable[dict], out: Path | None = None) -> Pa
         "\\begin{table*}[p]\n\\footnotesize\n"
         "\\caption{" + caption + "}\\label{tab:platform_index}\n"
         "\\begin{ruledtabular}\n\\begin{tabular}{p{0.2\\textwidth}rp{0.7\\textwidth}}\n"
-        "Platform class & $N$ & Studies (by year) \\\\\n\\hline\n" + body + "\n"
+        "Architecture & $N$ & Studies (by year) \\\\\n\\hline\n" + body + "\n"
         "\\end{tabular}\n\\end{ruledtabular}\n\\end{table*}\n", encoding="utf-8")
     return out

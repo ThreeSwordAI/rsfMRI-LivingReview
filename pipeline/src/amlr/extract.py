@@ -30,13 +30,22 @@ ARBITER = "R2"
 MAX_TEXT_CHARS = 60_000
 _SPLIT = "<!-- RECORD TEMPLATE -->"
 
-CODED = ["platform_class", "propulsion", "control_architecture", "agreement", "code_available", "data_available"]
-SETS = ["interaction_modality", "phenomena", "theory_compared"]
-COUNTS = ["n_agents_min", "n_agents_max", "n_independent_runs"]
-SIZES = ["agent_size_mm"]
-FREE = ["platform_name", "environment", "observables", "notes"]
-ROB = ["D1_replication", "D2_agent_heterogeneity", "D3_finite_size_and_boundaries",
-       "D4_measurement_validity", "D5_data_code_availability", "D6_quantitative_theory_comparison"]
+# Field types follow protocol/extraction_prompt.md (PROTOCOL §7-9).
+CODED = ["task_type", "is_foundation_model", "pretraining", "adaptation", "validation_scheme",
+         "subject_level_split", "external_validation", "harmonisation", "linear_baseline",
+         "uncertainty_reported", "code_available", "weights_available", "data_available", "biomarker_claim",
+         "physio_recorded", "gsr", "structural_connectome_input", "tractography", "tractography_filtering"]
+SETS = ["condition", "datasets", "input_modalities", "architecture", "input_representation", "ssl_objective",
+        "confound_control", "preprocessing_pipeline", "attribution_method", "attribution_level",
+        "attribution_reliability_tests", "physio_correction", "motion_handling", "arousal_control"]
+COUNTS = ["n_subjects", "n_sites", "pretraining_n_scans"]
+SIZES = ["tr_s"]
+FREE = ["model_name", "parcellation", "denoising_text", "tr_text", "frequency_band", "primary_result", "notes"]
+ROB = ["D1_leakage_validation", "D2_sample_size_balance", "D3_confounding", "D4_bold_validity",
+       "D5_generalisation", "D6_attribution_reliability", "D7_transparency"]
+# The prompt asks for true or false; "not stated" (null) means false, so both are compared as false.
+BOOLS = ["is_foundation_model", "external_validation", "uncertainty_reported", "code_available",
+         "weights_available", "data_available", "biomarker_claim", "structural_connectome_input"]
 
 
 def load_prompt(path: Path = PROMPT_FILE) -> tuple[str, str, str]:
@@ -63,9 +72,9 @@ def field_values(d: dict) -> dict:
     """Flatten an extraction into comparable fields (risk-of-bias ratings as rob.<domain>)."""
 
     out = {f: d.get(f) for f in CODED + SETS + COUNTS + SIZES}
-    # The frozen prompt asks for true only when a repository or archive is named, so "not stated"
-    # (null) and false both mean "no named repository" and are compared as such.
-    for f in ("code_available", "data_available"):
+    # The frozen prompt asks for true or false (for availability: true only when a repository is
+    # named), so "not stated" (null) and false are compared as false.
+    for f in BOOLS:
         out[f] = out[f] is True
     rob = d.get("rob") or {}
     for dom in ROB:
@@ -127,7 +136,7 @@ def _vote(reviewer: str, system: str, user: str, sha: str, record_id: str, trans
     try:
         resp = chat(client_for(PANEL[reviewer], transport=transport), system, user, max_tokens=8192)
         row["raw"] = resp.content
-        row["data"] = parse_json_object(resp.content, "platform_class")
+        row["data"] = parse_json_object(resp.content, "task_type")
     except Exception as e:  # recorded and retried on the next run; one failure must not end the batch
         row["error"] = f"{type(e).__name__}: {e}"[:500]
     row["elapsed_s"] = round(time.monotonic() - t0, 2)

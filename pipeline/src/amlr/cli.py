@@ -99,7 +99,11 @@ def freeze(note: str = typer.Option("", help="Why this freeze (e.g. 'pre-screeni
         "note": note,
         "git_head": head,
         "protocol_uncommitted_at_freeze": dirty,
-        "sha256": {f: hashlib.sha256((REPO_ROOT / f).read_bytes()).hexdigest() for f in FROZEN_FILES},
+        # Line endings are normalised to LF, so a freeze on Windows (CRLF checkout) gives the same
+        # hashes as the files stored in git and as a freeze on Linux or macOS.
+        "line_endings": "LF-normalised",
+        "sha256": {f: hashlib.sha256((REPO_ROOT / f).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                   for f in FROZEN_FILES},
     }
     out = REPO_ROOT / "protocol" / f"freeze-{now.strftime('%Y%m%dT%H%M%SZ')}.json"
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

@@ -37,35 +37,102 @@ FORMAT = "amlr-human-check/1"
 TA_SAMPLE_SIZE = 200
 TA_SALT = "amlr-ta-validation-v1:"
 REVIEWER = "author"
-JUDGE = "judge:opus"  # LLM judge the author delegated the remaining conflicts to (amendment 6)
+JUDGE = "judge:alias-kimi-k31-pro"  # LLM judge for audited conflict delegation (PROTOCOL §6)
 
 VOCAB = {
-    "platform_class": ["vibration_driven_robots", "wheeled_or_legged_swarm_robots",
-                       "modular_or_self_reconfigurable_robots", "smarticles_or_granular_robots",
-                       "robotic_micro_nano_agents", "feedback_controlled_active_colloids",
-                       "robotic_metamaterial_or_active_solid", "other"],
-    "propulsion": ["vibration", "wheels", "legs", "magnetic_field", "light", "acoustic", "chemical", "other"],
-    "control_architecture": ["no_control_passive_rules", "onboard_rules", "external_feedback",
-                             "learned_policy", "central_controller", "other"],
-    "agreement": ["quantitative", "qualitative", "none"],
-    "code_available": [True, False],
-    "data_available": [True, False],
+    "task_type": ["diagnosis", "prognosis_or_conversion", "symptom_or_severity_score", "cognition_or_behaviour",
+                  "brain_age", "sex", "treatment_response", "multiple", "other"],
+    "condition": ["healthy_only", "ad_mci_dementia", "asd", "adhd", "schizophrenia_psychosis", "mdd", "bipolar",
+                  "anxiety_ptsd", "parkinson", "epilepsy", "substance_use", "other"],
+    "datasets": ["abide", "adni", "hcp", "ukb", "abcd", "adhd200", "rest_meta_mdd", "cobre", "srpbs", "fbirn",
+                 "ppmi", "oasis", "private", "other"],
+    "input_modalities": ["rsfmri_only", "smri", "dmri", "task_fmri", "eeg_meg", "genetics", "demographics_clinical",
+                         "other"],
+    "architecture": ["mlp", "cnn", "rnn", "gnn", "transformer", "graph_transformer", "autoencoder_vae", "gan",
+                     "state_space", "hybrid", "other"],
+    "input_representation": ["voxel_4d", "roi_timeseries", "static_fc", "dynamic_fc", "ica_components",
+                             "regional_measures", "other"],
+    "pretraining": ["none", "supervised_transfer", "self_supervised", "other"],
+    "ssl_objective": ["masked_modelling", "contrastive", "latent_prediction", "reconstruction", "forecasting",
+                      "other", "none"],
+    "adaptation": ["full_finetuning", "partial_or_adapter", "frozen_or_linear_probe", "zero_shot", "not_applicable"],
+    "validation_scheme": ["holdout", "k_fold_cv", "nested_cv", "leave_site_out", "external_test", "other",
+                          "not_reported"],
+    "subject_level_split": ["yes", "no", "unclear"],
+    "confound_control": ["age", "sex", "site", "motion", "other", "none_reported"],
+    "harmonisation": ["none", "combat_or_statistical", "domain_adaptation", "covariate_only", "not_reported"],
+    "linear_baseline": ["outperformed", "comparable", "worse", "not_compared"],
+    "preprocessing_pipeline": ["fmriprep", "cpac", "dpabi_dparsf", "conn", "hcp_minimal", "ukb_pipeline",
+                               "custom_fsl_spm_afni", "other", "not_reported"],
+    "attribution_method": ["none", "gradient_saliency", "integrated_gradients", "cam_gradcam", "lrp_deeplift",
+                           "attention_weights", "perturbation_occlusion", "shap_lime", "gnn_explainer_subgraph",
+                           "pooling_or_mask_scores", "model_weights", "other"],
+    "attribution_level": ["roi", "edge", "network", "timepoint", "voxel", "individual", "not_applicable"],
+    "attribution_reliability_tests": ["none", "randomisation_sanity_check", "stability_seeds_or_folds",
+                                      "stability_sites_or_datasets", "test_retest", "agreement_between_methods",
+                                      "faithfulness_deletion_insertion", "ground_truth_or_simulation",
+                                      "literature_comparison_only"],
+    "physio_recorded": ["yes", "no", "not_reported"],
+    "physio_correction": ["retroicor", "rvt_hr_regression", "physio_toolbox", "other_model_based", "none",
+                          "not_reported"],
+    "motion_handling": ["realignment_only", "regression_6_12", "regression_24_plus", "scrubbing_censoring",
+                        "exclusion_threshold", "ica_aroma_fix", "compcor", "other", "not_reported"],
+    "gsr": ["yes", "no", "both_compared", "not_reported"],
+    "arousal_control": ["none_reported", "eyes_state_specified", "eye_tracking_video", "eeg_vigilance",
+                        "sleep_questionnaire", "drowsy_runs_excluded", "global_signal_amplitude", "other"],
+    "tractography": ["deterministic", "probabilistic", "not_reported", "not_applicable"],
+    "tractography_filtering": ["sift_or_commit_or_similar", "none", "not_reported", "not_applicable"],
+    **{f: [True, False] for f in ("is_foundation_model", "external_validation", "uncertainty_reported",
+                                  "code_available", "weights_available", "data_available", "biomarker_claim",
+                                  "structural_connectome_input")},
 }
-ROB_LEVELS = ["low", "some_concerns", "high"]
-FIELD_DEFS = {
-    "platform_class": "platform class, one of " + ", ".join(VOCAB["platform_class"]),
-    "propulsion": "propulsion, one of " + ", ".join(VOCAB["propulsion"]),
-    "control_architecture": "control architecture, one of " + ", ".join(VOCAB["control_architecture"]),
-    "agreement": "how theory and experiment were compared: quantitative, qualitative or none",
-    "n_agents_min": "smallest number of agents used in hardware experiments (integer)",
-    "n_agents_max": "largest number of agents used in hardware experiments (integer)",
-    "n_independent_runs": "number of independent experimental repetitions reported (integer)",
-    "agent_size_mm": "characteristic agent size in millimetres",
+ROB_LEVELS = ["low", "some_concerns", "high", "not_applicable"]
+_DEF_TEXT = {
+    "task_type": "prediction task",
+    "condition": "conditions studied (list)",
+    "datasets": "datasets used (list)",
+    "input_modalities": "model inputs besides rs-fMRI (list; rsfmri_only if none)",
+    "architecture": "model architecture (list)",
+    "input_representation": "how rs-fMRI enters the model (list)",
+    "pretraining": "pretraining type",
+    "ssl_objective": "self-supervised objective (list)",
+    "adaptation": "how the pretrained model is adapted",
+    "validation_scheme": "validation scheme behind the main result",
+    "subject_level_split": "all data of one participant in the same split",
+    "confound_control": "confounds controlled (list)",
+    "harmonisation": "site harmonisation",
+    "linear_baseline": "proposed model against a linear or kernel baseline",
+    "preprocessing_pipeline": "preprocessing pipeline (list)",
+    "attribution_method": "attribution or explanation methods (list)",
+    "attribution_level": "level of the attributions (list)",
+    "attribution_reliability_tests": "tests of attribution reliability (list)",
+    "physio_recorded": "cardiac or respiratory recordings acquired with this fMRI",
+    "physio_correction": "physiological noise correction (list)",
+    "motion_handling": "head-motion handling (list)",
+    "gsr": "global signal regression",
+    "arousal_control": "arousal or vigilance control (list)",
+    "tractography": "tractography type",
+    "tractography_filtering": "tractography filtering",
+    "is_foundation_model": "pretrained at scale and adapted to downstream tasks (true/false)",
+    "external_validation": "evaluated on an independent dataset or unseen sites (true/false)",
+    "uncertainty_reported": "main result has SD, CI or a significance test (true/false)",
     "code_available": "true only if a code repository or archive is named",
+    "weights_available": "true only if trained weights are released in a named repository",
     "data_available": "true only if a data repository or archive is named",
+    "biomarker_claim": "salient features presented as biomarkers (true/false)",
+    "structural_connectome_input": "tractography-derived structural connectome is an input (true/false)",
+}
+FIELD_DEFS = {
+    **{f: _DEF_TEXT[f] + (", one of " + ", ".join(map(str, v)) if not isinstance(v[0], bool) else "")
+       for f, v in VOCAB.items()},
+    "n_subjects": "number of participants in the main prediction experiment (integer)",
+    "n_sites": "number of acquisition sites in the main experiment (integer)",
+    "pretraining_n_scans": "number of scans used for pretraining (integer)",
+    "tr_s": "repetition time in seconds of the main dataset",
     **{f"rob.{d}": f"risk of bias, domain {d}: low, some_concerns or high"
-       for d in ("D1_replication", "D2_agent_heterogeneity", "D3_finite_size_and_boundaries",
-                 "D4_measurement_validity", "D5_data_code_availability", "D6_quantitative_theory_comparison")},
+                   + (" (not_applicable without a biomarker claim)" if d.startswith("D6") else "")
+       for d in ("D1_leakage_validation", "D2_sample_size_balance", "D3_confounding", "D4_bold_validity",
+                 "D5_generalisation", "D6_attribution_reliability", "D7_transparency")},
 }
 
 
@@ -205,10 +272,10 @@ def build_queue(corpus: Path, out: Path = QUEUE) -> dict:
                                         .get("fields", {}).get(f)}
                                        for k in ("R1", "R3", "R2") if k in votes]})
         ex.append({**_item(r), "fields": fields,
-                   "context": {k: e.get(k) for k in ("platform_class", "platform_name", "n_agents_min",
-                                                      "n_agents_max", "propulsion", "control_architecture",
-                                                      "phenomena", "theory_compared", "agreement",
-                                                      "environment", "notes", "notes_alt")}})
+                   "context": {k: e.get(k) for k in ("task_type", "condition", "datasets", "n_subjects",
+                                                      "architecture", "model_name", "is_foundation_model",
+                                                      "validation_scheme", "primary_result",
+                                                      "notes", "notes_alt")}})
 
     seeds = []
     for rid in _seed_ids(records):

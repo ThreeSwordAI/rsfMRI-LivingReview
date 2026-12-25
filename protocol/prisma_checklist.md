@@ -1,7 +1,9 @@
 # PRISMA 2020 checklist → where each item is reported
 
 Item wording abbreviated; verify against the official checklist (prisma-statement.org,
-CC BY 4.0) before submission. "Paper" ids refer to `paper/sections.yml`.
+CC BY 4.0) before submission. "Paper" ids refer to `paper/sections.yml` (section ids to be set
+when the manuscript is planned). The search is reported with PRISMA-S (Rethlefsen et al., 2021);
+item 12 (peer review of the search) is answered by `search_strategies/press_self_assessment.md`.
 
 | # | Section | Item | Reported in |
 |---|---|---|---|
@@ -26,7 +28,7 @@ CC BY 4.0) before submission. "Paper" ids refer to `paper/sections.yml`.
 | 17 | Results | Study characteristics | paper: `results_overview`; site `/corpus/` |
 | 18 | Results | Risk of bias in studies | paper: `discussion`; `paper/supplement/` |
 | 19 | Results | Results of individual studies | site `/corpus/`; `data/snapshots/` |
-| 20a–d | Results | Results of syntheses | paper: `platforms`, `phenomena`, `theory`, `control` |
+| 20a–d | Results | Results of syntheses | paper: `architectures_and_fms`, `validation`, `attributions`, `bold_validity` |
 | 21 | Results | Reporting biases | paper: `discussion` |
 | 22 | Results | Certainty of evidence | paper: `discussion` |
 | 23a–d | Discussion | Interpretation, limitations of evidence and of review, implications | paper: `discussion`, `outlook` |

@@ -4,7 +4,7 @@ title: "Methods"
 permalink: /methods/
 ---
 
-The frozen protocol, eligibility criteria, and per-database search
+The protocol (a draft until it is frozen before screening), the eligibility criteria, and the per-database search
 strings live under [`protocol/`](https://github.com/ThreeSwordAI/rsfMRI-LivingReview/tree/main/protocol)
 in the repository. The protocol will be registered on OSF Registries before screening (DOI to follow).
 

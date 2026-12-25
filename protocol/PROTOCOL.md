@@ -325,6 +325,8 @@ their consistency, and the D1, D4 and D5 ratings.
   Supercomputing Centre and, for subscriber full texts, by the NHR@FAU LLM gateway.
 - Competing interests: declared by each author on the OSF registration form and in the paper.
   S. Bayer is affiliated with Siemens Healthineers, a manufacturer of MRI systems.
+  Studies co-authored by a review author are flagged; their eligibility, extraction conflicts and
+  risk of bias are not decided by that author alone but checked by another review author.
 - Availability: code (`pipeline/`), search strings, decisions, extraction data and snapshots
   are public in this repository; subscriber full texts are never committed or redistributed.
 - Use of AI tools: screening, extraction and evidence quotes are produced by the LLM panel
