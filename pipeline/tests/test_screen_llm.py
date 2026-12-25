@@ -25,8 +25,8 @@ def _v(inc, reason=None):
 def test_majority_rule_and_reason_precedence():
     assert aggregate([_v(True), _v(True), _v(False, "E2")])["include"] is True
     assert aggregate([_v(True), _v(False, "E1"), _v(False, "E1")]) == {"include": False, "votes": "1/3", "reason": "E1"}
-    # All three codes differ: highest precedence (E5 > E4 > E6 > E1 > E2 > E3) wins.
-    assert aggregate([_v(False, "E3"), _v(False, "E5"), _v(False, "E1")])["reason"] == "E5"
+    # All three codes differ: highest precedence (E1 > E2 > E3 > E4 > E5) wins.
+    assert aggregate([_v(False, "E3"), _v(False, "E5"), _v(False, "E2")])["reason"] == "E2"
     assert aggregate([_v(True), _v(False, "E2"), _v(False, "E2")], liberal=True)["include"] is True
 
 

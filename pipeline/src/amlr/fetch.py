@@ -26,7 +26,8 @@ from typing import Callable, Iterator
 from . import search
 from .search import (
     ARXIV_RPS, MAILTO, RAW, pubmed_window, window_note, STRATEGIES, SYNTAX, _abstract_from_inverted, ads_token, ads_url, arxiv_url,
-    europepmc_url, hal_url, http, load_concepts, matches, openalex_url, render, require_mailto, write_strategy,
+    europepmc_url, hal_url, http, load_concepts, matches, methods, openalex_url, PREPRINT_FILTER, render,
+    require_mailto, write_strategy,
 )
 
 Item = tuple[dict, dict]  # (normalized record, raw item)
@@ -223,7 +224,8 @@ def _biorxiv_items(q: str) -> Iterator[Item]:
                 "id": f"epmc:{r['id']}", "title": r.get("title") or "",
                 "authors": [a.strip() for a in (r.get("authorString") or "").rstrip(".").split(",") if a.strip()],
                 "year": int(r["pubYear"]) if str(r.get("pubYear", "")).isdigit() else None,
-                "venue": "bioRxiv", "doi": r.get("doi"), "abstract": r.get("abstractText"),
+                "venue": (r.get("bookOrReportDetails") or {}).get("publisher") or "bioRxiv/medRxiv",
+                "doi": r.get("doi"), "abstract": r.get("abstractText"),
                 "keywords": [], "type": "preprint", "source_ids": {"europepmc": r["id"]},
             }, r
         nxt = page.get("nextCursorMark")
@@ -304,12 +306,26 @@ def fetch_ieee(out: Path = RAW, export_date: str | None = None) -> dict:
 # ---------------------------------------------------------------- Crossref (no Boolean search)
 
 def crossref_subqueries(c: dict) -> list[str]:
-    """Relevance queries for every AND-pair plus every phrase; results are filtered locally."""
+    """Relevance queries for every AND-combination plus every phrase; results are filtered locally.
+
+    rs-fMRI term × method term; then, for the fMRI-AND-connectivity branch, the first fMRI and
+    connectivity terms with each method term; then each composite phrase. Queries that differ
+    only by hyphens or case are sent once (Crossref's relevance search treats them alike).
+    """
 
     strip = lambda t: t.rstrip("*")
-    pairs = [f"{strip(a)} {strip(b)}" for a, b in product(c["active_matter"], c["robotic_agents"])]
-    pairs += [f"{strip(a)} {strip(b)}" for a, b in product(c["colloids"], c["control"])]
-    return pairs + [strip(p) for p in c["composite_phrases"]]
+    meth = methods(c)
+    queries = [f"{strip(a)} {strip(b)}" for a, b in product(c["rsfmri"], meth)]
+    queries += [f"{strip(c['fmri'][0])} {strip(c['connectivity'][0])} {strip(m)}" for m in meth]
+    queries += [strip(p) for p in c["composite_phrases"]]
+    seen: set[str] = set()
+    out = []
+    for q in queries:
+        key = " ".join(q.replace("-", " ").lower().split())
+        if key not in seen:
+            seen.add(key)
+            out.append(q)
+    return out
 
 
 _TAGS = re.compile(r"<[^>]+>")
@@ -426,8 +442,7 @@ FETCHERS: dict[str, Callable[[Path], dict]] = {
     "hal": lambda out: _run("hal", _hal_items(q := render(load_concepts(), SYNTAX["hal"])), q, out),
     "europepmc_biorxiv": lambda out: _run(
         "europepmc_biorxiv", _biorxiv_items(q := render(load_concepts(), SYNTAX["europepmc_biorxiv"])),
-        f'({q}) AND (PUBLISHER:"bioRxiv")', out),
-    "ads": lambda out: _run("ads", _ads_items(q := render(load_concepts(), SYNTAX["ads"])), q, out),
+        f"({q}) AND {PREPRINT_FILTER}", out),
     "ieee": lambda out: fetch_ieee(out),
     "crossref": lambda out: _fetch_crossref(out),
     "submissions": lambda out: _run("submissions", _submission_items(),

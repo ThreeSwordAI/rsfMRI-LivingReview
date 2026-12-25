@@ -1,6 +1,6 @@
 """Render the frozen concept blocks into per-source queries; count and fetch records.
 
-Logic (PROTOCOL §5): ((AM) AND (ROBOT)) OR ((COLLOID) AND (CONTROL)) OR (PHRASES).
+Logic (PROTOCOL §5): ((RSFMRI) OR ((FMRI) AND (CONNECTIVITY))) AND (DEEP_LEARNING OR FOUNDATION_MODELS) OR (PHRASES).
 Each source has its own syntax for fields, phrases, and truncation; `Syntax` captures that.
 """
 
@@ -97,10 +97,16 @@ def _block(terms: list[str], s: Syntax) -> str:
     return "(" + f" {s.or_} ".join(_term(t, s) for t in terms) + ")"
 
 
+def methods(c: dict) -> list[str]:
+    """The method block: deep-learning terms OR foundation-model terms."""
+
+    return c["deep_learning"] + c["foundation_models"]
+
+
 def render(c: dict, s: Syntax) -> str:
-    a = f"({_block(c['active_matter'], s)} {s.and_} {_block(c['robotic_agents'], s)})"
-    b = f"({_block(c['colloids'], s)} {s.and_} {_block(c['control'], s)})"
-    return f"{a} {s.or_} {b} {s.or_} {_block(c['composite_phrases'], s)}"
+    # (RSFMRI OR (FMRI AND CONNECTIVITY)) AND (DEEP_LEARNING OR FOUNDATION_MODELS) OR COMPOSITE_PHRASES
+    population = f"({_block(c['rsfmri'], s)} {s.or_} ({_block(c['fmri'], s)} {s.and_} {_block(c['connectivity'], s)}))"
+    return f"({population} {s.and_} {_block(methods(c), s)}) {s.or_} {_block(c['composite_phrases'], s)}"
 
 
 SYNTAX = {
@@ -110,9 +116,13 @@ SYNTAX = {
     "pubmed": Syntax(field=lambda t: f"{t}[tiab]", wildcard_word=True, wildcard_phrase=True),
     "hal": Syntax(field=lambda t: f"(title_t:{t} OR abstract_t:{t})", wildcard_word=True, wildcard_phrase=False),
     "europepmc_biorxiv": Syntax(field=lambda t: f"(TITLE:{t} OR ABSTRACT:{t})", wildcard_word=True, wildcard_phrase=False),
-    # ADS `abs:` covers title, abstract, and keywords.
-    "ads": Syntax(field=lambda t: f"abs:{t}", wildcard_word=True, wildcard_phrase=False),
+    # NASA ADS was dropped from the sources (PROTOCOL.md §4); ads_url() and count("ads") remain
+    # for a later amendment.
 }
+
+# Europe PMC indexes both preprint servers; their own APIs have no keyword search.
+PREPRINT_SERVERS = ("bioRxiv", "medRxiv")
+PREPRINT_FILTER = "(" + " OR ".join(f'PUBLISHER:"{p}"' for p in PREPRINT_SERVERS) + ")"
 
 def subsumed_dropped(terms: list[str]) -> list[str]:
     """Drop phrases implied by a single-word truncated term in the same block (e.g. robot* ⊇ "swarm robot*")."""
@@ -134,8 +144,10 @@ IEEE_MAX_WILDCARDS = 10
 def render_ieee(c: dict) -> list[str]:
     """IEEE Xplore Command Search strings (Abstract field), within its 25-term / 10-wildcard limits.
 
-    Wildcards are kept only on single-word robot-type terms; other terms rely on IEEE's
-    plural matching. Long blocks are split into OR-ed sub-clauses of ≤ 25 terms.
+    No wildcards are used: terms rely on IEEE's plural matching. Long blocks are split into
+    OR-ed sub-clauses of ≤ 25 terms. Three queries together cover the logic of render():
+    rs-fMRI AND deep learning; (rs-fMRI AND foundation models) OR composite phrases;
+    fMRI AND connectivity AND methods.
     """
 
     def term(t: str, wild: bool) -> str:
@@ -148,14 +160,14 @@ def render_ieee(c: dict) -> list[str]:
         parts = ["(" + " OR ".join(term(t, wild) for t in ch) + ")" for ch in chunks]
         return parts[0] if len(parts) == 1 else "(" + " OR ".join(parts) + ")"
 
-    robots = subsumed_dropped(c["robotic_agents"])
-    q1 = f"{clause(c['active_matter'], False)} AND {clause(robots, True)}"
-    q2 = (f"({clause(c['colloids'], False)} AND {clause(c['control'], False)}) OR "
+    q1 = f"{clause(c['rsfmri'], False)} AND {clause(c['deep_learning'], False)}"
+    q2 = (f"({clause(c['rsfmri'], False)} AND {clause(c['foundation_models'], False)}) OR "
           f"{clause(c['composite_phrases'], False)}")
-    for q in (q1, q2):
+    q3 = f"{clause(c['fmri'], False)} AND {clause(c['connectivity'], False)} AND {clause(methods(c), False)}"
+    for q in (q1, q2, q3):
         if q.count("*") > IEEE_MAX_WILDCARDS:
             raise ValueError(f"IEEE query has {q.count('*')} wildcards (limit {IEEE_MAX_WILDCARDS})")
-    return [q1, q2]
+    return [q1, q2, q3]
 
 
 ADS_TOKEN_FILE = Path.home() / ".config" / "amlr" / "ads_token"
@@ -221,7 +233,7 @@ def hal_url(q: str, *, rows: int = 0, start: int = 0) -> str:
 
 
 def europepmc_url(q: str, *, page_size: int = 1, cursor: str = "*") -> str:
-    full = f'({q}) AND (PUBLISHER:"bioRxiv")' + (f" AND (FIRST_PDATE:[{WINDOW} TO 3000-01-01])" if WINDOW else "")
+    full = f"({q}) AND {PREPRINT_FILTER}" + (f" AND (FIRST_PDATE:[{WINDOW} TO 3000-01-01])" if WINDOW else "")
     return "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode(
         {"query": full, "format": "json", "pageSize": page_size, "cursorMark": cursor, "resultType": "core"})
 
@@ -289,22 +301,32 @@ def matches(c: dict, text: str) -> bool:
 
     toks = _tokens(text)
     any_ = lambda block: any(_term_in(t, toks) for t in c[block])
-    return ((any_("active_matter") and any_("robotic_agents"))
-            or (any_("colloids") and any_("control"))
+    population = any_("rsfmri") or (any_("fmri") and any_("connectivity"))
+    return ((population and (any_("deep_learning") or any_("foundation_models")))
             or any_("composite_phrases"))
 
 
 SEED_SET = STRATEGIES / "seed_set.yml"
+_PUBMED_STOP = {"and", "the", "for", "with", "from", "using", "via", "its", "are", "into", "based"}
+
+
+def pubmed_title_query(title: str, max_words: int = 12) -> str:
+    """A PubMed title search for one paper: its significant words, each restricted to [ti]."""
+
+    import re
+
+    words = [w for w in re.findall(r"[A-Za-z0-9]+", title) if len(w) > 2 and w.lower() not in _PUBMED_STOP]
+    return " AND ".join(f"{w}[ti]" for w in words[:max_words])
 
 
 def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
-    """Known-item recall: is each seed paper retrieved by the OpenAlex and arXiv queries?"""
+    """Known-item recall: is each seed paper retrieved by the OpenAlex, arXiv and PubMed queries?"""
 
     import re
 
     c = load_concepts()
-    q_oa, q_ax = render(c, SYNTAX["openalex"]), render(c, SYNTAX["arxiv"])
-    oa, ax = http(5.0), http(ARXIV_RPS, retries=6)
+    q_oa, q_ax, q_pm = (render(c, SYNTAX[s]) for s in ("openalex", "arxiv", "pubmed"))
+    oa, ax, pm = http(5.0), http(ARXIV_RPS, retries=6), http(3.0)
     with path.open(encoding="utf-8") as fh:
         seed = yaml.safe_load(fh)["seed"]
     out = []
@@ -314,7 +336,8 @@ def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
         hits = oa.fetch_json("https://api.openalex.org/works?" + urllib.parse.urlencode(
             {"filter": f"title.search:{clean}", "per-page": 3}))["results"]
         w = next((h for h in hits if (h.get("display_name") or "").lower()[:25] == title.lower()[:25]), None)
-        row = {"title": title, "openalex_id": None, "has_abstract": None, "openalex": None, "arxiv": None}
+        row = {"title": title, "openalex_id": None, "has_abstract": None, "openalex": None, "arxiv": None,
+               "pubmed": None}
         if w:
             wid = w["id"].rsplit("/", 1)[-1]
             row.update(openalex_id=wid, has_abstract=bool(w.get("abstract_inverted_index")))
@@ -323,6 +346,9 @@ def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
         ti = 'ti:"' + re.sub(r'["]', "", clean) + '"'
         if _atom_total(ax.fetch_text(arxiv_url(ti))):
             row["arxiv"] = _atom_total(ax.fetch_text(arxiv_url(f"({ti}) AND ({q_ax})"))) > 0
+        ti_pm = pubmed_title_query(title)
+        if ti_pm and int(pm.fetch_json(pubmed_url(ti_pm))["esearchresult"]["count"]):
+            row["pubmed"] = int(pm.fetch_json(pubmed_url(f"({ti_pm}) AND ({q_pm})"))["esearchresult"]["count"]) > 0
         out.append(row)
     return out
 

@@ -1,29 +1,40 @@
 # Known-item set for validating search sensitivity (`amlr search-validate`).
 # Every entry must be eligible under PICO.md. Extend with key papers the author knows;
 # the protocol is frozen only when recall on this set is acceptable across all sources.
+# Titles are matched on their first 25 characters (case-insensitive) against OpenAlex.
 # `sources_expected`: where a hit is expected if OpenAlex lacks an abstract.
 seed:
-  - title: Boundaries control collective dynamics of inertial self-propelled robots
-  - title: Rotating robots move collectively and self-organize
-  - title: Swarming, swirling and stasis in sequestered bristle-bots
-  - title: "Kilobot: A low cost scalable robot system for collective behaviors"
-  - title: Programmable self-assembly in a thousand-robot swarm
-  - title: Particle robotics based on statistical mechanics of loosely coupled components
-  - title: "A robot made of robots: Emergent transport and control of a smarticle ensemble"
-  - title: Emergent field-driven robot swarm states
-  - title: Morphological computation and decentralized learning in a swarm of sterically interacting robots
-  - title: From collections of independent, mindless robots to flexible, mobile, and directional superstructures
-  - title: "Low rattling: A predictive principle for self-organization in active collectives"
-  - title: Selective and collective actuation in active solids
-    sources_expected: [arxiv]   # no abstract in OpenAlex as of 2026-10-11
-  # From the PULS group list (puls.nat.fau.de/publications, 2026-10-11). Eligibility is
-  # unverified until screened: count toward recall, not toward the freeze criterion.
-  - title: Brainbots as smart autonomous active particles with programmable motion
-    doi: 10.1103/pv3d-7s54
-    eligibility: unverified
-  - title: "GRASPion: an open-source, programmable brainbot for active matter research"
-    doi: 10.1063/5.0303152
-    eligibility: unverified
-  - title: Physics-informed digital twin and onboard control of a brainbot for intelligent active matter
-    doi: 10.1103/rd1t-h2v6
-    eligibility: unverified
+  # Foundation models and large pretrained models
+  - title: "BrainLM: A foundation model for brain activity recordings"
+    doi: 10.1101/2023.09.12.557460
+  - title: "Brain-JEPA: Brain Dynamics Foundation Model with Gradient Positioning and Spatiotemporal Masking"
+    sources_expected: [arxiv]   # NeurIPS 2024; arXiv 2409.19407
+  - title: "BrainMass: Advancing Brain Network Analysis for Diagnosis With Large-Scale Self-Supervised Learning"
+    doi: 10.1109/TMI.2024.3414476
+  - title: A graph transformer-based foundation model for brain functional connectivity network
+    doi: 10.1016/j.patcog.2025.111988
+  - title: "SwiFT: Swin 4D fMRI Transformer"
+    sources_expected: [arxiv]   # NeurIPS 2023; arXiv 2307.05916
+  # Graph and transformer models on functional connectivity
+  - title: Brain Network Transformer
+    sources_expected: [arxiv]   # NeurIPS 2022; arXiv 2210.06681
+  - title: "BrainGNN: Interpretable Brain Graph Neural Network for fMRI Analysis"
+    doi: 10.1016/j.media.2021.102233
+  - title: "BrainGB: A Benchmark for Brain Network Analysis With Graph Neural Networks"
+    doi: 10.1109/TMI.2022.3218745
+  - title: "Disease prediction using graph convolutional networks: Application to Autism Spectrum Disorder and Alzheimer's disease"
+    doi: 10.1016/j.media.2018.06.001
+  - title: Learning dynamic graph representation of brain connectome with spatio-temporal attention
+    sources_expected: [arxiv]   # NeurIPS 2021; arXiv 2105.13495
+  # Diagnosis and behaviour prediction with other deep-learning models
+  - title: Identification of autism spectrum disorder using deep learning and the ABIDE dataset
+    doi: 10.1016/j.nicl.2017.08.017
+  - title: Deep neural networks and kernel regression achieve comparable accuracies for functional connectivity prediction of behavior and demographics
+    doi: 10.1016/j.neuroimage.2019.116276
+  - title: Multi-site diagnostic classification of schizophrenia using discriminant deep learning with functional connectivity MRI
+    doi: 10.1016/j.ebiom.2018.03.017
+  - title: Discriminating schizophrenia using recurrent neural network applied on time courses of multi-site FMRI data
+    doi: 10.1016/j.ebiom.2019.08.023
+  - title: Elucidating salient site-specific functional connectivity features and site-invariant biomarkers in schizophrenia via deep neural networks
+    doi: 10.1038/s41598-023-48548-w
+  # Add the author's own ADNI rs-fMRI paper(s) here.

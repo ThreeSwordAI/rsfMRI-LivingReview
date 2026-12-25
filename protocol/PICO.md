@@ -1,42 +1,59 @@
-# Eligibility criteria (PECO for engineered systems)
+# Eligibility criteria (PICO)
 
-Status: **DRAFT** (scope questions resolved 2026-10-11; freezes with the protocol).
+Status: **DRAFT** (scope decided 2026-12-25; freezes with the protocol).
 
 | Element | Definition |
 |---|---|
-| **Population** | Physical (hardware) collectives of **≥ 2** interacting self-propelled or actively driven artificial agents: macroscopic robots (swarm robots, Kilobots, bristlebots/vibrobots, Hexbugs, smarticles, modular robots), robotic micro/nano-agents, Janus or other synthetic active particles **only when under programmable or feedback control**, actuated robotic metamaterials / active solids. |
-| **Exposure** | Interactions among agents (contact, hydrodynamic, sensing/communication, programmed rules) and their control parameters. |
-| **Comparator** | Optional: theory, simulation, passive counterparts, or other parameter regimes. |
-| **Outcome** | At least one quantitative collective-behavior or interaction observable (order parameter, phase diagram, correlation function, density fluctuations, cluster statistics, pair-interaction statistics, transport, mechanical response). |
-| **Study design** | Primary experimental studies. Theory/simulation studies only if they compare quantitatively to robotic experimental data. |
+| **Population** | Humans of any age or health status (healthy participants included) scanned with resting-state functional MRI (rs-fMRI). |
+| **Index method** | A deep-learning model or a foundation model whose input includes rs-fMRI-derived data: voxel-wise 4D data, ROI time series, static or dynamic functional connectivity, ICA components, or regional measures (e.g. ALFF, ReHo), alone or together with other modalities. |
+| **Comparator** | Optional: classical machine learning, linear models, other deep-learning models, or the same model without pretraining. |
+| **Outcome** | A quantitative individual-level prediction (diagnosis, prognosis, symptom or cognitive score, behaviour, brain age, sex, treatment response) evaluated on held-out data (cross-validation, a held-out test set or an external set). Secondary: feature attributions ("biomarkers") and any test of their reliability. |
+| **Study design** | Primary research: journal articles, conference papers with results, and preprints. |
 
 ## Inclusion
 
-- I1 Population as above; two-body interaction studies qualify.
-- I2 Reports behavior arising from agent–agent or agent–environment–agent interactions.
-- I3 Reports ≥ 1 quantitative collective or interaction observable from hardware experiments.
+- I1 Human participants; resting-state fMRI is an input of the predictive model (alone or with other data).
+- I2 The predictive model is a deep-learning model (a neural network with hidden layers trained on
+  the data, e.g. MLP, CNN, RNN/LSTM, GNN, transformer, autoencoder) or a foundation model
+  (pretrained at scale, usually self-supervised, then adapted to downstream tasks).
+- I3 Individual-level prediction of a phenotype, evaluated on data not used for training.
 - I4 Primary research article, conference paper with results, or preprint.
-- I5 English; any publication date.
+- I5 English; any publication date (database inception to the run date).
 
 ## Exclusion (codes listed in order of precedence)
 
 When several apply, the record is assigned the first applicable code, so the PRISMA flow
 reports exactly one reason per excluded report.
 
-- **E5** Not primary research: reviews, editorials, perspectives, theses duplicating a
-  journal article, abstracts without results. (Reviews are mined for citation chasing.)
-- **E4** Biological or living active matter only (cells, bacteria, animals), no artificial agents.
-- **E6** Synthetic active colloids or Janus particles without programmable or feedback
-  control (e.g. autonomous catalytic or uniform-field propulsion only).
-- **E1** Single agent: one robot or particle, no interaction between agents.
-- **E2** Simulation or theory only, with no comparison to robotic hardware experiments.
-- **E3** Swarm-robotics engineering reporting only task performance (coverage time, success
-  rate, algorithm benchmarks) with no physical collective observable.
+- **E1** Not primary research: reviews, surveys, editorials, perspectives, protocols, theses
+  duplicating an article, abstracts without results, dataset or software papers without
+  prediction results. (Reviews are mined for citation chasing.)
+- **E2** Not human resting-state fMRI: animal studies, simulation only, task-fMRI or
+  naturalistic (movie) fMRI only, EEG/MEG/fNIRS only, structural or diffusion MRI only.
+- **E3** No deep-learning or foundation model in the prediction: classical machine learning or
+  statistics only, or deep learning used only for preprocessing (e.g. segmentation, denoising)
+  before a non-deep-learning predictor.
+- **E4** No individual-level prediction evaluated on held-out data: group-level analyses,
+  network discovery, signal reconstruction or forecasting only, stimulus decoding, or
+  performance reported on the training data only.
+- **E5** Not in English.
 
-## Decisions taken (2026-10-11)
+## Edge rules
 
-1. Synthetic active colloids: excluded in general; Janus/synthetic active particles are
-   included only under programmable or feedback control (E6).
-2. Agent threshold: ≥ 2; two-body interaction studies count, single-agent studies do not (E1).
-3. Swarm-robotics engineering papers: excluded unless they report a physical observable (E3).
-4. Reviewers: a panel of three LLMs on the NHR@FAU gateway (see `PROTOCOL.md` §6).
+1. A foundation model pretrained on task and rest data qualifies if at least one downstream
+   prediction uses rs-fMRI.
+2. Multimodal studies qualify if rs-fMRI is one of the model's inputs.
+3. Brain-age and sex prediction count as individual-level prediction.
+4. Benchmark papers qualify if they train and evaluate models on rs-fMRI prediction tasks.
+5. At title/abstract, a plausibly eligible record whose abstract does not settle I3 is included,
+   and the full text decides.
+
+## Decisions taken (2026-12-25)
+
+1. Review type: a PRISMA 2020 systematic review, not a scoping review; evidence maps cover the
+   descriptive objectives.
+2. Dates: database inception to the run date.
+3. Sources: OpenAlex, PubMed, arXiv, bioRxiv and medRxiv (Europe PMC), Crossref, IEEE Xplore and
+   HAL; NASA ADS dropped (see `PROTOCOL.md` §4).
+4. Reviewers: a panel of three LLMs served by Blablador (Jülich Supercomputing Centre), see
+   `PROTOCOL.md` §6.

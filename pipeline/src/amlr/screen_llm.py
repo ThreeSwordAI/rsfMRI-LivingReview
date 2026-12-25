@@ -21,7 +21,7 @@ from .storage import locked, read_jsonl, rewrite_jsonl
 
 PROMPT_FILE = REPO_ROOT / "protocol" / "screening_prompt.md"
 SCREENING_DIR = REPO_ROOT / "data" / "screening"
-REASON_PRECEDENCE = ("E5", "E4", "E6", "E1", "E2", "E3")
+REASON_PRECEDENCE = ("E1", "E2", "E3", "E4", "E5")
 _SPLIT = "<!-- RECORD TEMPLATE -->"
 # Keeps full-text prompts well inside the context window of every panel model.
 MAX_FULLTEXT_CHARS = 60_000

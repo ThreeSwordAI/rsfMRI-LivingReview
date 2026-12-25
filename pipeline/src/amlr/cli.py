@@ -1,4 +1,4 @@
-"""amlr: Active Matter Living Review pipeline."""
+"""amlr: living-review pipeline for deep learning and foundation models in rs-fMRI-based prediction."""
 
 from __future__ import annotations
 
@@ -43,15 +43,16 @@ def search_count() -> None:
 
 @app.command("search-validate")
 def search_validate() -> None:
-    """Known-item recall on protocol/search_strategies/seed_set.yml (OpenAlex and arXiv)."""
+    """Known-item recall on protocol/search_strategies/seed_set.yml (OpenAlex, arXiv and PubMed)."""
     from .search import validate_seed_set
 
     rows = validate_seed_set()
     mark = {True: "[green]hit[/green]", False: "[red]MISS[/red]", None: "-"}
     for r in rows:
-        rprint(f"OA {mark[r['openalex']]:>18}  arXiv {mark[r['arxiv']]:>18}  abs={'y' if r['has_abstract'] else 'n'}  {r['title'][:70]}")
-    either = sum(bool(r["openalex"] or r["arxiv"]) for r in rows)
-    rprint(f"recall (either source): {either}/{len(rows)}")
+        rprint(f"OA {mark[r['openalex']]:>18}  arXiv {mark[r['arxiv']]:>18}  PubMed {mark[r['pubmed']]:>18}  "
+               f"abs={'y' if r['has_abstract'] else 'n'}  {r['title'][:70]}")
+    anyhit = sum(bool(r["openalex"] or r["arxiv"] or r["pubmed"]) for r in rows)
+    rprint(f"recall (any source): {anyhit}/{len(rows)}")
 
 
 @app.command()

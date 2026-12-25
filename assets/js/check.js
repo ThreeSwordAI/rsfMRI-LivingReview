@@ -15,19 +15,18 @@
     { id: "seeds", label: "Seed papers", blind: false }
   ];
   var CODES = [
-    ["E5", "Not primary research (review, editorial, perspective, abstract without results)"],
-    ["E4", "Biological or living active matter only, no artificial agents"],
-    ["E6", "Synthetic active colloids or Janus particles without programmable or feedback control"],
-    ["E1", "Single agent: no interaction between agents"],
-    ["E2", "Simulation or theory only, no comparison to robotic hardware"],
-    ["E3", "Swarm-robotics engineering with task performance only, no physical collective observable"]
+    ["E1", "Not primary research (review, survey, editorial, protocol, abstract without results, dataset or software paper)"],
+    ["E2", "Not human resting-state fMRI (animal, simulation, task or naturalistic fMRI only, EEG/MEG/fNIRS only, structural or diffusion MRI only)"],
+    ["E3", "No deep-learning or foundation model in the prediction (classical ML or statistics only, or DL for preprocessing only)"],
+    ["E4", "No individual-level prediction evaluated on held-out data"],
+    ["E5", "Not in English"]
   ];
   var CODE_TEXT = {};
   CODES.forEach(function (c) { CODE_TEXT[c[0]] = c[1]; });
   var INCLUSION = [
-    "I1 ≥ 2 physical self-propelled or actively driven artificial agents (two-body studies qualify)",
-    "I2 Behavior arising from agent–agent or agent–environment–agent interactions",
-    "I3 ≥ 1 quantitative collective or interaction observable from hardware experiments",
+    "I1 Human participants; resting-state fMRI is an input of the predictive model (alone or with other data)",
+    "I2 A deep-learning model or a foundation model makes the prediction",
+    "I3 Individual-level prediction evaluated on data not used for training",
     "I4 Primary research article, conference paper with results, or preprint",
     "I5 English; any publication date"
   ];

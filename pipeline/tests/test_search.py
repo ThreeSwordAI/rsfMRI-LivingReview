@@ -1,32 +1,52 @@
 from amlr.fetch import crossref_subqueries
-from amlr.search import SYNTAX, load_concepts, matches, render
+from amlr.search import SYNTAX, load_concepts, matches, methods, pubmed_title_query, render, render_ieee
 
 C = load_concepts()
 
 
 def test_local_matcher_follows_boolean_logic():
-    assert matches(C, "Boundaries control collective dynamics of inertial self-propelled robots")
-    assert matches(C, "Swarming, swirling and stasis in sequestered bristle-bots: self-propelled")
-    assert matches(C, "Feedback control of Janus particles with light")
-    assert matches(C, "Robophysics of locomotion")
-    assert not matches(C, "A single robot arm grasps objects")
-    assert not matches(C, "Active matter in bacterial suspensions")
+    # rs-fMRI AND method
+    assert matches(C, "Deep learning classification of autism from resting-state fMRI")
+    assert matches(C, "A graph neural network on resting state functional connectivity predicts age")
+    # fMRI AND connectivity AND method, without the word "resting"
+    assert matches(C, "A graph transformer-based foundation model for brain functional connectivity network from fMRI")
+    # Composite phrases alone
+    assert matches(C, "BrainLM: A foundation model for brain activity recordings")
+    # No method, no fMRI, or fMRI without connectivity or rest
+    assert not matches(C, "Resting-state fMRI connectivity differs between patients and controls")
+    assert not matches(C, "Deep learning for EEG seizure detection")
+    assert not matches(C, "Convolutional neural networks decode visual stimuli from task fMRI")
     # Spelling variants and plurals are matched; truncation works on the last word only.
-    assert matches(C, "Collective behaviour of kilobots")
-    assert matches(C, "order parameters of a hexbug swarm")
+    assert matches(C, "Pre-trained transformers on rs-fMRI")
+    assert matches(C, "Autoencoders learn functional connectomes")
 
 
 def test_renderers_respect_source_truncation_rules():
     oa = render(C, SYNTAX["openalex"])
     assert "*" not in oa  # OpenAlex has no truncation operator
     pm = render(C, SYNTAX["pubmed"])
-    assert '"active particle*"[tiab]' in pm  # PubMed truncates inside phrases
+    assert '"resting state network*"[tiab]' in pm  # PubMed truncates inside phrases
     ax = render(C, SYNTAX["arxiv"])
-    assert "ti:robot*" in ax and 'ti:"active particle"' in ax
+    assert "ti:transformer*" in ax and 'ti:"resting state network"' in ax
+    assert "ads" not in SYNTAX  # NASA ADS dropped (PROTOCOL.md section 4)
 
 
-def test_crossref_subqueries_cover_pairs_and_phrases():
+def test_ieee_queries_stay_within_limits():
+    qs = render_ieee(C)
+    assert len(qs) == 3 and all(q.count("*") == 0 for q in qs)
+    assert '"Abstract":"resting-state fMRI"' in qs[0]
+
+
+def test_crossref_subqueries_cover_combinations_and_phrases():
     sq = crossref_subqueries(C)
-    n = len(C["active_matter"]) * len(C["robotic_agents"]) + len(C["colloids"]) * len(C["control"])
-    assert len(sq) == n + len(C["composite_phrases"])
-    assert "robotic active matter" in sq
+    assert "resting state fMRI deep learning" in sq
+    assert "fMRI functional connectivity foundation model" in sq
+    assert "BrainLM" in sq
+    keys = [" ".join(q.replace("-", " ").lower().split()) for q in sq]
+    assert len(keys) == len(set(keys))  # hyphen and case variants are sent once
+    assert len(sq) <= len(C["rsfmri"]) * len(methods(C)) + len(methods(C)) + len(C["composite_phrases"])
+
+
+def test_pubmed_title_query_keeps_significant_words():
+    q = pubmed_title_query("BrainGNN: Interpretable Brain Graph Neural Network for fMRI Analysis")
+    assert q.startswith("BrainGNN[ti] AND Interpretable[ti]") and "for[ti]" not in q

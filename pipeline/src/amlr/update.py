@@ -243,7 +243,7 @@ def write_report(stamp: str, since: str, fetched: dict, merge: dict, counts: dic
 
 # ---------------------------------------------------------------- the whole update
 
-DEFAULT_SOURCES = ["openalex", "arxiv", "pubmed", "hal", "europepmc_biorxiv", "crossref", "ads", "submissions"]
+DEFAULT_SOURCES = ["openalex", "arxiv", "pubmed", "hal", "europepmc_biorxiv", "crossref", "submissions"]  # ADS dropped (PROTOCOL §4)
 
 
 def run(sources: list[str] | None = None, since: str | None = None, *, screen: bool = True,
