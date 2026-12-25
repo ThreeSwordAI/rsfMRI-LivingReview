@@ -1,0 +1,15 @@
+{
+  "frozen_at_utc": "2026-12-25T22:20:08+00:00",
+  "note": "pre-search",
+  "git_head": "3c602821f6534a4dfb3579ec9b7b841b728b161c",
+  "protocol_uncommitted_at_freeze": false,
+  "line_endings": "LF-normalised",
+  "sha256": {
+    "protocol/PROTOCOL.md": "583514675ebb9b8db758156648cfdb06c0b1600149dbc36a557ddbfc54ebe76e",
+    "protocol/PICO.md": "0add413f299ee8cbd46c0da547d199c5f7907ed97089f3def17886208267466a",
+    "protocol/screening_prompt.md": "6caba789730face819504ae90718de85064b39fa516fe8a589a897982acae25b",
+    "protocol/extraction_prompt.md": "2d2d29a09be3b7be758d29fac796604ab958b32ab8a9d4ff5ceff7c094c938cd",
+    "protocol/search_strategies/concepts.yml": "d18b73b139b1c3ad0d268c68209af4d5e39262f9b5aa6e15e5964c2038cf08c8",
+    "protocol/search_strategies/seed_set.yml": "7d58a6d6b26ae2afc0357b32fc2938d059e6fc488b24e5380cf83af7e3191fbd"
+  }
+}
