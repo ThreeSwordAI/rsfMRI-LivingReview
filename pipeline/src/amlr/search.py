@@ -109,6 +109,23 @@ def render(c: dict, s: Syntax) -> str:
     return f"({population} {s.and_} {_block(methods(c), s)}) {s.or_} {_block(c['composite_phrases'], s)}"
 
 
+def render_arxiv(c: dict) -> list[str]:
+    """The arXiv query as three sub-queries that together have the logic of render().
+
+    The arXiv API answers the full query with HTTP 400: it is longer and more deeply nested than
+    what the API accepts. Each sub-query stays below the size of the original review's working
+    query (2,993 characters, nesting depth 3). Results are merged by arXiv ID at fetch.
+    """
+
+    s = SYNTAX["arxiv"]
+    b = lambda terms: _block(terms, s)
+    return [
+        f"{b(c['rsfmri'])} {s.and_} {b(c['deep_learning'])}",
+        f"({b(c['rsfmri'])} {s.and_} {b(c['foundation_models'])}) {s.or_} {b(c['composite_phrases'])}",
+        f"{b(c['fmri'])} {s.and_} {b(c['connectivity'])} {s.and_} {b(methods(c))}",
+    ]
+
+
 SYNTAX = {
     # OpenAlex stems search terms and has no truncation operator.
     "openalex": Syntax(field=lambda t: t, wildcard_word=False, wildcard_phrase=False),
@@ -247,12 +264,16 @@ def count(source: str, c: dict | None = None) -> dict:
     """One request per source: the hit count for the rendered query, plus the query itself."""
 
     c = c or load_concepts()
+    run_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if source == "arxiv":
+        client, qs = http(ARXIV_RPS, retries=6), render_arxiv(c)
+        n = sum(_atom_total(client.fetch_text(arxiv_url(q))) for q in qs)
+        return {"source": source, "count": n, "query": "\n".join(qs), "run_at": run_at,
+                "note": f"sum of {len(qs)} sub-queries; overlaps are removed at fetch"}
     q = render(c, SYNTAX[source])
-    client = http(ARXIV_RPS, retries=6) if source == "arxiv" else http(3.0)
+    client = http(3.0)
     if source == "openalex":
         n = client.fetch_json(openalex_url(q))["meta"]["count"]
-    elif source == "arxiv":
-        n = _atom_total(client.fetch_text(arxiv_url(q)))
     elif source == "pubmed":
         n = int(client.fetch_json(pubmed_url(q))["esearchresult"]["count"])
     elif source == "hal":
@@ -263,8 +284,7 @@ def count(source: str, c: dict | None = None) -> dict:
         n = client.fetch_json(ads_url(q), {"Authorization": f"Bearer {ads_token()}"})["response"]["numFound"]
     else:
         raise ValueError(source)
-    return {"source": source, "count": n, "query": q,
-            "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    return {"source": source, "count": n, "query": q, "run_at": run_at}
 
 
 def _abstract_from_inverted(inv: dict | None) -> str | None:
@@ -325,7 +345,7 @@ def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
     import re
 
     c = load_concepts()
-    q_oa, q_ax, q_pm = (render(c, SYNTAX[s]) for s in ("openalex", "arxiv", "pubmed"))
+    q_oa, q_pm, qs_ax = render(c, SYNTAX["openalex"]), render(c, SYNTAX["pubmed"]), render_arxiv(c)
     oa, ax, pm = http(5.0), http(ARXIV_RPS, retries=6), http(3.0)
     with path.open(encoding="utf-8") as fh:
         seed = yaml.safe_load(fh)["seed"]
@@ -345,7 +365,7 @@ def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
                 {"filter": f"openalex:{wid},title_and_abstract.search:{q_oa}", "per-page": 1}))["meta"]["count"] > 0
         ti = 'ti:"' + re.sub(r'["]', "", clean) + '"'
         if _atom_total(ax.fetch_text(arxiv_url(ti))):
-            row["arxiv"] = _atom_total(ax.fetch_text(arxiv_url(f"({ti}) AND ({q_ax})"))) > 0
+            row["arxiv"] = any(_atom_total(ax.fetch_text(arxiv_url(f"({ti}) AND ({q})"))) > 0 for q in qs_ax)
         ti_pm = pubmed_title_query(title)
         if ti_pm and int(pm.fetch_json(pubmed_url(ti_pm))["esearchresult"]["count"]):
             row["pubmed"] = int(pm.fetch_json(pubmed_url(f"({ti_pm}) AND ({q_pm})"))["esearchresult"]["count"]) > 0

@@ -36,9 +36,19 @@ def search_count() -> None:
 
     for src in SYNTAX:
         try:
-            rprint(f"{src:20s} {count(src)['count']:>7}")
+            r = count(src)
+            rprint(f"{src:20s} {r['count']:>7}" + (f"  ({r['note']})" if r.get("note") else ""))
         except Exception as e:  # one failing source should not hide the others
-            rprint(f"{src:20s} [red]{type(e).__name__}: {e}[/red]")
+            detail = ""
+            if hasattr(e, "read"):  # an HTTP error: show what the server said
+                import re
+
+                try:
+                    body = e.read().decode("utf-8", errors="replace")
+                    detail = " | " + " ".join(re.sub(r"<[^>]+>", " ", body).split())[:300]
+                except Exception:
+                    pass
+            rprint(f"{src:20s} [red]{type(e).__name__}: {e}{detail}[/red]")
 
 
 @app.command("search-validate")

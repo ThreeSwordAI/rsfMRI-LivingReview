@@ -1,5 +1,5 @@
 from amlr.fetch import crossref_subqueries
-from amlr.search import SYNTAX, load_concepts, matches, methods, pubmed_title_query, render, render_ieee
+from amlr.search import SYNTAX, load_concepts, matches, methods, pubmed_title_query, render, render_arxiv, render_ieee
 
 C = load_concepts()
 
@@ -29,6 +29,16 @@ def test_renderers_respect_source_truncation_rules():
     ax = render(C, SYNTAX["arxiv"])
     assert "ti:transformer*" in ax and 'ti:"resting state network"' in ax
     assert "ads" not in SYNTAX  # NASA ADS dropped (PROTOCOL.md section 4)
+
+
+def test_arxiv_subqueries_stay_within_what_the_api_accepts():
+    # The original review's working arXiv query: 2,993 characters, nesting depth 3.
+    qs = render_arxiv(C)
+    assert len(qs) == 3
+    for q in qs:
+        depth = max(q[:i].count("(") - q[:i].count(")") for i in range(len(q) + 1))
+        assert len(q) < 2993 and depth <= 3
+    assert all(t in " ".join(qs) for t in ('ti:"resting state fMRI"', "ti:BrainLM", 'ti:"functional connectivity"'))
 
 
 def test_ieee_queries_stay_within_limits():

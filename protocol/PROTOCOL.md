@@ -74,7 +74,7 @@ language: English.
 | OpenAlex | REST `api.openalex.org/works`, `title_and_abstract.search` | primary |
 | Crossref | REST `api.crossref.org/works`, `query.bibliographic` | primary; no Boolean search, so one relevance query (top 100) per AND-combination and phrase, then the same Boolean logic applied locally to title + abstract; non-report types (e.g. `component`, `dataset`, `peer-review`) are removed before screening and counted in the strategy file |
 | PubMed | NCBI E-utilities | primary |
-| arXiv | `export.arxiv.org/api/query` | primary (all categories; title and abstract) |
+| arXiv | `export.arxiv.org/api/query` | primary (all categories; title and abstract); queried as three sub-queries with the same logic (`amlr.search.render_arxiv`), because the API rejects the full query (HTTP 400); results merged by arXiv ID |
 | bioRxiv and medRxiv | Europe PMC preprint index, `PUBLISHER:"bioRxiv"` or `PUBLISHER:"medRxiv"` | primary (the servers' own APIs have no keyword search) |
 | IEEE Xplore | Command Search (web, FAU institutional access), Abstract field | primary; queries within IEEE's 25-terms-per-clause and 10-wildcard limits (`amlr.search.render_ieee`), results exported as CSV |
 | HAL | `api.archives-ouvertes.fr/search` | primary |

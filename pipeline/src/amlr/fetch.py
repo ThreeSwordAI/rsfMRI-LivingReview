@@ -26,7 +26,7 @@ from typing import Callable, Iterator
 from . import search
 from .search import (
     ARXIV_RPS, MAILTO, RAW, pubmed_window, window_note, STRATEGIES, SYNTAX, _abstract_from_inverted, ads_token, ads_url, arxiv_url,
-    europepmc_url, hal_url, http, load_concepts, matches, methods, openalex_url, PREPRINT_FILTER, render,
+    europepmc_url, hal_url, http, load_concepts, matches, methods, openalex_url, PREPRINT_FILTER, render, render_arxiv,
     require_mailto, write_strategy,
 )
 
@@ -157,6 +157,17 @@ def _arxiv_items(q: str) -> Iterator[Item]:
                 "keywords": raw["categories"], "type": "preprint", "source_ids": {"arxiv": base_id},
             }, raw
         start += len(entries)
+
+
+def _arxiv_multi_items(queries: list[str]) -> Iterator[Item]:
+    """Run each arXiv sub-query (search.render_arxiv) and merge the results by arXiv ID."""
+
+    seen: set[str] = set()
+    for q in queries:
+        for rec, raw in _arxiv_items(q):
+            if rec["arxiv_id"] not in seen:
+                seen.add(rec["arxiv_id"])
+                yield rec, raw
 
 
 # ---------------------------------------------------------------- PubMed
@@ -437,7 +448,8 @@ def _submission_items() -> Iterator[Item]:
 
 FETCHERS: dict[str, Callable[[Path], dict]] = {
     "openalex": fetch_openalex,
-    "arxiv": lambda out: _run("arxiv", _arxiv_items(q := render(load_concepts(), SYNTAX["arxiv"])), q, out),
+    "arxiv": lambda out: _run("arxiv", _arxiv_multi_items(qs := render_arxiv(load_concepts())),
+                              "Three sub-queries, results merged by arXiv ID:\n" + "\n".join(qs), out),
     "pubmed": lambda out: _run("pubmed", _pubmed_items(q := render(load_concepts(), SYNTAX["pubmed"])), q, out),
     "hal": lambda out: _run("hal", _hal_items(q := render(load_concepts(), SYNTAX["hal"])), q, out),
     "europepmc_biorxiv": lambda out: _run(
