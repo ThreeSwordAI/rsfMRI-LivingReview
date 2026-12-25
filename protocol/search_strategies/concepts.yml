@@ -1,4 +1,4 @@
-# Single source of truth for the search. `amlr search` renders each block into
+# Single source of truth for the search. `amlr fetch` renders each block into
 # per-source syntax and writes dated <source>-<YYYY-MM-DD>.txt records next to this file.
 # Status: DRAFT (to be peer-reviewed with PRESS 2015 before freezing).
 # Logic (amlr.search.render):

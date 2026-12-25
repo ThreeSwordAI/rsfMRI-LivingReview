@@ -67,11 +67,11 @@ def test_run_calls_arbiter_only_for_disputes(tmp_path):
 
 
 def test_multilabel_fields_use_labelwise_majority():
-    a = dict(BASE, motion_handling=["regression_24_plus", "scrubbing_censoring", "compcor"])
-    b = dict(BASE, motion_handling=["regression_24_plus", "ica_aroma_fix", "scrubbing_censoring"])
-    c = dict(BASE, motion_handling=["regression_24_plus", "compcor"])
+    a = dict(BASE, motion_handling=["regression_24_plus", "scrubbing_censoring", "ica_aroma"])
+    b = dict(BASE, motion_handling=["regression_24_plus", "exclusion_threshold", "scrubbing_censoring"])
+    c = dict(BASE, motion_handling=["regression_24_plus", "ica_aroma"])
     final, unresolved = reconcile(a, b, c)
-    assert final["motion_handling"] == ["compcor", "regression_24_plus", "scrubbing_censoring"]
+    assert final["motion_handling"] == ["ica_aroma", "regression_24_plus", "scrubbing_censoring"]
     assert "motion_handling" not in unresolved
 
 

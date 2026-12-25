@@ -1,8 +1,10 @@
 # Protocol: Deep learning and foundation models for rs-fMRI-based prediction, a living systematic review
 
-Status: **DRAFT, not frozen, not registered.** Freeze = `amlr freeze` + tag `protocol-v1` +
-OSF Registries submission, all before the first screening decision. Amendments after freezing
-are new, dated entries in the amendment log; earlier text is never edited in place.
+Status: **DRAFT, not frozen, not registered.** Two freezes (`amlr freeze`): (1) **pre-search**,
+before the full search is run; (2) **pre-screening**, after calibration on the seed set (§6),
+followed by the tag `protocol-v1` and the OSF Registries submission, all before the first
+screening decision. Changes after the first freeze are new, dated entries in the amendment log;
+earlier text is never edited in place.
 
 Reporting standard: PRISMA 2020 (Page et al., BMJ 2021;372:n71), checklist mapping in
 `prisma_checklist.md`; the search is reported following PRISMA-S (Rethlefsen et al., 2021).
@@ -79,9 +81,9 @@ language: English.
 | OpenAlex | REST `api.openalex.org/works`, `title_and_abstract.search` | primary |
 | Crossref | REST `api.crossref.org/works`, `query.bibliographic` | primary; no Boolean search, so one relevance query (top 100) per AND-combination and phrase, then the same Boolean logic applied locally to title + abstract; non-report types (e.g. `component`, `dataset`, `peer-review`) are removed before screening and counted in the strategy file |
 | PubMed | NCBI E-utilities | primary |
-| arXiv | `export.arxiv.org/api/query` | primary (all categories; title and abstract); queried as three sub-queries with the same logic (`amlr.search.render_arxiv`), because the API rejects the full query (HTTP 400); results merged by arXiv ID |
+| arXiv | `export.arxiv.org/api/query` | primary (all categories; title and abstract); queried as four sub-queries with the same logic (`amlr.search.render_arxiv`), because the API rejects the full query (HTTP 400); results merged by arXiv ID |
 | bioRxiv and medRxiv | Europe PMC preprint index, `PUBLISHER:"bioRxiv"` or `PUBLISHER:"medRxiv"` | primary (the servers' own APIs have no keyword search) |
-| IEEE Xplore | Command Search (web, FAU institutional access), Abstract field | primary; queries within IEEE's 25-terms-per-clause and 10-wildcard limits (`amlr.search.render_ieee`), results exported as CSV |
+| IEEE Xplore | Command Search (web, FAU institutional access), Abstract field | primary; four queries within IEEE's 25-terms-per-clause and 10-wildcard limits (`amlr.search.render_ieee`), results exported as CSV |
 | HAL | `api.archives-ouvertes.fr/search` | primary |
 | SemOpenAlex | SPARQL `semopenalex.org/sparql` | fallback for metadata and citation lookups only, not a search source |
 | Citation chasing | OpenAlex references and citing works of included studies | supplementary |
@@ -102,7 +104,7 @@ studies whose title and abstract do not say "resting"; the dataset branch catche
 that name a resting-state dataset (ABIDE, ADHD-200, REST-meta-MDD) instead of the modality; the
 composite phrases name key models (BrainLM, Brain-JEPA, BrainMass, BrainGNN, BrainGB, Brain
 Network Transformer, BrainNetCNN).
-`amlr search` renders the per-source syntax and writes one dated file per source and run
+`amlr fetch` renders the per-source syntax and writes one dated file per source and run
 (`search_strategies/<source>-<YYYY-MM-DD>.txt`) with the exact query string, run timestamp,
 record count and SHA-256 of the raw payload. Sources without server-side Boolean search
 (Crossref) are queried per combination and filtered locally with the same blocks; the filter
@@ -183,19 +185,22 @@ later, resulting changes are amendments.
   permits text and data mining by third parties) are sent to Blablador. Subscriber-only full
   texts stay on FAU infrastructure: they are screened and extracted through the NHR@FAU LLM
   gateway (FAU's own computing centre, covered by FAU's licences), each reviewer role using the
-  closest model available there; endpoint and model are stored with every vote, and agreement is
-  reported per endpoint. Without gateway access, such records are assessed on the abstract
+  closest model available there, named in the amendment log before its first vote; endpoint and
+  model are stored with every vote, and agreement is reported per endpoint. Without gateway access, such records are assessed on the abstract
   (`assessment_basis: abstract_only`) and enter the abstract-only sensitivity analysis.
 - Full text: the same panel and rule, on text extracted from the retrieved report (at most
   60,000 characters; supplements are not retrieved).
 - Agreement: Fleiss' κ across the panel and pairwise Cohen's κ, reported per stage.
-- Calibration (before screening): every seed paper must be included by the panel at the
-  title/abstract stage; otherwise the prompt is revised and the check repeated before freezing.
+- Calibration (after the full search, before screening): the seed records are taken from the
+  deduplicated corpus and screened by the panel at title/abstract; every seed paper must be
+  included. Otherwise the screening prompt is revised (amendment-log entry) and the check
+  repeated. The pre-screening freeze and the OSF registration follow.
 - Validation (after panel screening, by the author): the author labels a random sample of 200
   title/abstract records blind to the panel votes (sample fixed in
   `data/human_check/ta_sample.txt`) on the site's `/check/` page, plus all 1-of-3 split votes
-  at full text. Panel sensitivity and specificity are computed from the **blind** labels (primary
-  analysis); labels revised after seeing the votes are archived and reported as a secondary
+  at full text. Panel sensitivity and specificity, with Wilson 95 % confidence intervals, are
+  computed from the **blind** labels (primary analysis); because few of 200 random records are
+  eligible, sensitivity on the seed set is reported as well; labels revised after seeing the votes are archived and reported as a secondary
   analysis.
   If title/abstract sensitivity is < 0.95, the prompt is amended and all records are
   re-screened. Labels are kept in the append-only ledger `data/human_check/labels.jsonl`. An
@@ -231,7 +236,8 @@ it. Text beyond 60,000 characters and supplementary material are not read; items
 coded "not reported in the main text". The author checks the supplements of a random sample of
 30 included studies (fixed seed) for the BOLD items (group E) and the preprocessing pipeline and
 reports the proportion of items absent from the main text but present in a supplement (95 % CI). Whether a dataset offers
-physiological recordings (item E6 below) is coded once per dataset in `protocol/datasets.yml`.
+physiological recordings (item V6 below) is coded once per dataset in `protocol/datasets.yml`,
+created before the first extraction.
 Missing items are recorded as missing, not imputed. Authors are not contacted for the initial
 version.
 
@@ -250,10 +256,12 @@ Full controlled vocabularies are defined in `protocol/extraction_prompt.md`.
   result.
 - **D. Attributions:** attribution method; level (ROI, edge, network, time point, voxel); a
   biomarker claim (yes/no); reliability tests performed.
-- **E. BOLD measurement validity:** E1 physiology recorded and how it was corrected; E2 motion
-  handling and denoising; E3 global signal regression; E4 arousal or vigilance control; E5 TR
-  and frequency band; E6 dataset offers physiological recordings; E7 tractography-derived
-  structural connectome used as input, tractography type and filtering.
+- **E. BOLD measurement validity** (items V1–V7, so as not to clash with the exclusion codes):
+  V1 physiology recorded and how it was corrected (recorded signals or data-driven methods such
+  as ICA-FIX, aCompCor, white-matter/CSF regression); V2 motion handling and denoising; V3 global
+  signal regression; V4 arousal or vigilance control; V5 TR and frequency band; V6 dataset offers
+  physiological recordings; V7 tractography-derived structural connectome used as input,
+  tractography type and filtering.
 
 ## 9. Risk of bias (PRISMA 11)
 
@@ -271,7 +279,7 @@ all three differ. Pre-specified criteria:
 | D1 Leakage and validation | Subject-level split; feature selection, tuning and preprocessing fitted inside the training data only (nested CV or untouched test set) | Subject-level split, but selection or tuning on all data, or unclear | No subject-level split (e.g. windows of one subject in train and test) or test data used for model selection |
 | D2 Sample size and balance | ≥ 100 participants per class (classification) or ≥ 200 (regression) in the evaluation data, and balanced data or balanced metrics | 50–99 per class (100–199 for regression), or imbalance > 1.5:1 without balanced metrics | < 50 per class (< 100 for regression) |
 | D3 Confounding | Site, age, sex and head motion handled (regressed, matched, or shown not to drive predictions) | Some of these handled | None handled, although data are multi-site or groups differ in motion |
-| D4 BOLD measurement validity | Physiological noise corrected (recorded physiology, or ICA-FIX/AROMA, CompCor) and motion handled with censoring or strict exclusion; arousal considered | Motion handled, no physiological correction | Realignment only, or denoising not reported |
+| D4 BOLD measurement validity | Physiological noise corrected (recorded physiology, ICA-FIX or aCompCor) and motion handled with censoring or strict exclusion; arousal considered | Motion handled, and no or only partial physiological correction (e.g. white-matter/CSF mean regression) | Realignment only, or denoising not reported |
 | D5 Generalisation | External dataset or leave-site-out evaluation | Multi-site pooled cross-validation with site handled | Single-site internal validation only |
 | D6 Attribution reliability (biomarker claims only) | At least one quantitative reliability test (stability across seeds, folds or sites; randomisation sanity check; faithfulness test) | Only qualitative comparison with the literature | No test |
 | D7 Transparency | Code and preprocessing available, and trained weights or data access | Code or preprocessing partly available | Neither available |

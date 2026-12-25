@@ -27,8 +27,9 @@ B. Model and foundation model
 - input_representation: list from "voxel_4d", "roi_timeseries", "static_fc", "dynamic_fc",
   "ica_components", "regional_measures", "other".
 - parcellation: atlas or parcellation used (e.g. "AAL-116", "Schaefer-400"), or null.
-- is_foundation_model: true if the model is pretrained at scale and adapted to downstream tasks,
-  otherwise false.
+- is_foundation_model: true if the paper presents the model as a foundation model, or it is
+  pretrained (usually self-supervised) on data from many participants or datasets and then
+  adapted to downstream tasks; otherwise false.
 - pretraining: one of "none", "supervised_transfer", "self_supervised", "other".
 - ssl_objective: list from "masked_modelling", "contrastive", "latent_prediction", "reconstruction",
   "forecasting", "other", "none".
@@ -72,11 +73,10 @@ D. Attributions
 E. BOLD measurement validity
 - physio_recorded: one of "yes", "no", "not_reported" (cardiac or respiratory recordings acquired
   with the fMRI used here).
-- physio_correction: list from "retroicor", "rvt_hr_regression", "physio_toolbox",
-  "other_model_based", "none", "not_reported".
+- physio_correction: list from "retroicor", "rvt_hr_regression", "physio_toolbox", "ica_fix",
+  "acompcor", "wm_csf_regression", "other_model_based", "none", "not_reported".
 - motion_handling: list from "realignment_only", "regression_6_12", "regression_24_plus",
-  "scrubbing_censoring", "exclusion_threshold", "ica_aroma_fix", "compcor", "other",
-  "not_reported".
+  "scrubbing_censoring", "exclusion_threshold", "ica_aroma", "other", "not_reported".
 - denoising_text: the denoising steps as described, at most 30 words, or null.
 - gsr: one of "yes", "no", "both_compared", "not_reported" (global signal regression).
 - arousal_control: list from "none_reported", "eyes_state_specified", "eye_tracking_video",
@@ -103,10 +103,10 @@ F. Risk of bias: for each domain, a rating "low", "some_concerns" or "high" (D6 
   high = fewer than 50 per class (fewer than 100 for regression).
 - D3_confounding: low = site, age, sex and head motion handled; some_concerns = some of them
   handled; high = none handled although the data are multi-site or groups differ in motion.
-- D4_bold_validity: low = physiological noise corrected (recorded physiology, ICA-FIX/AROMA or
-  CompCor) and motion censored or strictly thresholded, and arousal considered; some_concerns =
-  motion handled but no physiological correction; high = realignment only, or denoising not
-  reported.
+- D4_bold_validity: low = physiological noise corrected (recorded physiology, ICA-FIX or
+  aCompCor) and motion censored or strictly thresholded, and arousal considered; some_concerns =
+  motion handled, and no or only partial physiological correction (e.g. white-matter/CSF mean
+  regression); high = realignment only, or denoising not reported.
 - D5_generalisation: low = external dataset or leave-site-out evaluation; some_concerns =
   multi-site pooled cross-validation with site handled; high = single-site internal validation
   only.
