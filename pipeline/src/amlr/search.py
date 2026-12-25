@@ -227,6 +227,11 @@ def ads_url(q: str, *, rows: int = 0, start: int = 0) -> str:
          "fl": "bibcode,title,abstract,author,year,doi,pub,keyword,doctype,identifier"})
 
 
+def _openalex_key() -> dict:
+    key = os.environ.get("OPENALEX_API_KEY", "").strip()
+    return {"api_key": key} if key else {}
+
+
 def openalex_url(q: str, *, per_page: int = 1, cursor: str | None = None) -> str:
     flt = f"title_and_abstract.search:{q}" + (f",from_publication_date:{_pub_since()}" if WINDOW else "")
     params = {"filter": flt, "per-page": per_page}
@@ -367,7 +372,7 @@ def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
         title = item["title"]
         clean = re.sub(r"[,:;]", " ", title)
         hits = oa.fetch_json("https://api.openalex.org/works?" + urllib.parse.urlencode(
-            {"filter": f"title.search:{clean}", "per-page": 3}))["results"]
+            {"filter": f"title.search:{clean}", "per-page": 3} | _openalex_key()))["results"]
         w = next((h for h in hits if (h.get("display_name") or "").lower()[:25] == title.lower()[:25]), None)
         row = {"title": title, "openalex_id": None, "has_abstract": None, "openalex": None, "arxiv": None,
                "pubmed": None}
@@ -375,7 +380,7 @@ def validate_seed_set(path: Path = SEED_SET) -> list[dict]:
             wid = w["id"].rsplit("/", 1)[-1]
             row.update(openalex_id=wid, has_abstract=bool(w.get("abstract_inverted_index")))
             row["openalex"] = oa.fetch_json("https://api.openalex.org/works?" + urllib.parse.urlencode(
-                {"filter": f"openalex:{wid},title_and_abstract.search:{q_oa}", "per-page": 1}))["meta"]["count"] > 0
+                {"filter": f"openalex:{wid},title_and_abstract.search:{q_oa}", "per-page": 1} | _openalex_key()))["meta"]["count"] > 0
         ti = 'ti:"' + re.sub(r'["]', "", clean) + '"'
         if _atom_total(ax.fetch_text(arxiv_url(ti))):
             row["arxiv"] = any(_atom_total(ax.fetch_text(arxiv_url(f"({ti}) AND ({q})"))) > 0 for q in qs_ax)

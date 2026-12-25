@@ -99,7 +99,9 @@ def fetch_openalex(out_dir: Path = RAW) -> dict:
     stop = None
     try:
         while state["cursor"]:
-            page = _openalex_get(openalex_url(q, per_page=200, cursor=state["cursor"]))
+            # OpenAlex allows at most 100 results per page and needs an API key (OPENALEX_API_KEY)
+            # for cursor paging past the first page (policy since Feb 2026).
+            page = _openalex_get(openalex_url(q, per_page=100, cursor=state["cursor"]))
             with raw_path.open("a", encoding="utf-8") as rf, rec_path.open("a", encoding="utf-8") as pf:
                 for w in page["results"]:
                     rf.write(json.dumps(w, ensure_ascii=False, sort_keys=True) + "\n")
@@ -298,14 +300,14 @@ def _ieee_items(export_dir: Path) -> Iterator[Item]:
 
 
 def fetch_ieee(out: Path = RAW, export_date: str | None = None) -> dict:
-    """Import the CSV exports saved under data/raw/ieee_exports/<date>/ (q1.csv = branch A, q2.csv = rest)."""
+    """Import the CSV exports saved under data/raw/ieee_exports/<date>/ (q1.csv ... q4.csv, one per render_ieee() query)."""
 
     from .search import render_ieee
 
     dirs = sorted(p for p in IEEE_EXPORTS.iterdir() if p.is_dir()) if IEEE_EXPORTS.exists() else []
     export_dir = IEEE_EXPORTS / export_date if export_date else (dirs[-1] if dirs else None)
     if not export_dir or not list(export_dir.glob("q*.csv")):
-        raise FileNotFoundError("no IEEE exports found; export the two render_ieee() queries as CSV first")
+        raise FileNotFoundError("no IEEE exports found; export the render_ieee() queries (q1-q4) as CSV first")
     shas = {p.name: _file_sha(p) for p in sorted(export_dir.glob("q*.csv"))}
     queries = render_ieee(load_concepts())
     desc = ("IEEE Xplore Command Search (web UI, FAU institutional access), exported via "
