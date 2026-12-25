@@ -10,7 +10,15 @@ authors:
   - family-names: Chowdhury
     given-names: Mahfuzur Rahman
     affiliation: "Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg"
-  # Co-authors to be added after the scope meeting.
+  - family-names: Bayer
+    given-names: Siming
+    affiliation: "Siemens Healthineers"
+  - family-names: Maier
+    given-names: Andreas
+    affiliation: "Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg"
+  - family-names: Bhat
+    given-names: Sheethal
+    affiliation: "Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg"
 repository-code: "https://github.com/ThreeSwordAI/rsfMRI-LivingReview"
 url: "https://threeswordai.github.io/rsfMRI-LivingReview/"
 license: CC-BY-4.0

@@ -1,8 +1,18 @@
-# Author information for the manuscript (fill in after the scope meeting).
+# Author information for the manuscript, in author order.
 affiliations:
   prl: "Pattern Recognition Lab, Department of Computer Science, Friedrich-Alexander-Universität Erlangen-Nürnberg, Martensstr. 3, 91058 Erlangen, Germany"
+  shs: "Siemens Healthineers"   # add the full address before submission
 
 authors:
   - name: "Mahfuzur Rahman Chowdhury"
+    short: "M. R. Chowdhury"
     affiliations: [prl]
-  # Further authors and roles to be agreed.
+  - name: "Siming Bayer"
+    short: "S. Bayer"
+    affiliations: [shs]
+  - name: "Andreas Maier"
+    short: "A. Maier"
+    affiliations: [prl]
+  - name: "Sheethal Bhat"
+    short: "S. Bhat"
+    affiliations: [prl]
