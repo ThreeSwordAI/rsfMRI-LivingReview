@@ -6,6 +6,8 @@ data/raw/
 # Text extracted from subscriber PDFs: copyrighted, never committed
 data/fulltext_text/
 data/corpus.jsonl
+# Seed records for calibration (amlr seed-check), rebuilt from the corpus
+data/calibration.jsonl
 data/*.sqlite
 data/*.sqlite-journal
 

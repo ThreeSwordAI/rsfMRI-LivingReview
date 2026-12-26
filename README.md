@@ -145,16 +145,18 @@ amlr fetch all                         # OpenAlex, arXiv, PubMed, HAL, bioRxiv, 
 amlr build-corpus                      # deduplicate into data/corpus.jsonl
 ```
 
-IEEE Xplore has no free Boolean search API: run the two queries printed by
+IEEE Xplore has no free Boolean search API: run the four queries printed by
 `python -c "from amlr.search import render_ieee, load_concepts; print(*render_ieee(load_concepts()), sep='\n\n')"`
-in Xplore's *Command Search*, export the results as CSV to
-`data/raw/ieee_exports/<YYYY-MM-DD>/q1.csv` and `q2.csv`, then `amlr fetch ieee` and
-`amlr build-corpus` again.
+in Xplore's *Command Search* (Advanced Search → Command Search), export each result list with
+Export → Search Results → CSV, and save the files in query order as
+`data/raw/ieee_exports/<YYYY-MM-DD>/q1.csv` … `q4.csv`. Then run `amlr fetch ieee` (a paper
+found by several queries is counted once) and `amlr build-corpus` again.
 
 ### 7. Screen titles and abstracts
 
 ```bash
-amlr screen-llm --stage title_abstract --limit 50     # calibrate: all seed papers must be included
+amlr seed-check                                        # seed papers in the corpus -> data/calibration.jsonl
+amlr screen-llm --stage title_abstract --corpus data/calibration.jsonl   # calibrate: every seed must be included
 amlr freeze --note "pre-screening"
 amlr screen-llm --stage title_abstract
 amlr screen-report --stage title_abstract              # Fleiss' and Cohen's kappa

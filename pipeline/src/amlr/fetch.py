@@ -171,7 +171,7 @@ _ATOM = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/
 
 
 def _arxiv_items(q: str) -> Iterator[Item]:
-    client = http(ARXIV_RPS, retries=6)
+    client = http(ARXIV_RPS, retries=8)  # arXiv's 429s can last minutes: about 4 min of backoff
     start, page_size, total = 0, 200, None
     while total is None or start < total:
         root = ET.fromstring(client.fetch_text(arxiv_url(q, start=start, max_results=page_size)))
@@ -314,7 +314,21 @@ IEEE_EXPORTS = RAW / "ieee_exports"
 
 
 def _ieee_items(export_dir: Path) -> Iterator[Item]:
-    """Records from IEEE Xplore 'Export → Search Results → CSV' files (one per query)."""
+    """Records from IEEE Xplore exports (one CSV per query), merged by article number (else DOI,
+    else title) so a paper found by several queries counts once, as for arXiv's sub-queries.
+    `_export_files` lists every query file that found it."""
+
+    merged: dict[str, Item] = {}
+    for rec, raw in _ieee_rows(export_dir):
+        if rec["id"] in merged:
+            merged[rec["id"]][1]["_export_files"].append(raw["_export_file"])
+        else:
+            merged[rec["id"]] = (rec, raw | {"_export_files": [raw["_export_file"]]})
+    yield from merged.values()
+
+
+def _ieee_rows(export_dir: Path) -> Iterator[Item]:
+    """One record per row of the IEEE Xplore 'Export → Search Results → CSV' files, in q1..q4 order."""
 
     import csv
 
@@ -349,10 +363,17 @@ def fetch_ieee(out: Path = RAW, export_date: str | None = None) -> dict:
         raise FileNotFoundError("no IEEE exports found; export the render_ieee() queries (q1-q4) as CSV first")
     shas = {p.name: _file_sha(p) for p in sorted(export_dir.glob("q*.csv"))}
     queries = render_ieee(load_concepts())
+    items = list(_ieee_items(export_dir))
+    rows = dict.fromkeys(shas, 0)
+    for _, raw in items:
+        for f in raw["_export_files"]:
+            rows[f] += 1
     desc = ("IEEE Xplore Command Search (web UI, FAU institutional access), exported via "
             "Export → Search Results → CSV.\n" + "\n".join(f"q{i}: {q}" for i, q in enumerate(queries, 1))
-            + f"\nexport files (sha256): {json.dumps(shas)}")
-    return _run("ieee", _ieee_items(export_dir), desc, out)
+            + f"\nexport files (sha256): {json.dumps(shas)}"
+            + f"\nrows per export file: {json.dumps(rows)}; {sum(rows.values())} rows, {len(items)} unique "
+            "records after merging by article number (else DOI, else title)")
+    return _run("ieee", iter(items), desc, out)
 
 
 # ---------------------------------------------------------------- Crossref (no Boolean search)

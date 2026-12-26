@@ -119,6 +119,21 @@ def build_corpus() -> None:
     rprint(build())
 
 
+@app.command("seed-check")
+def seed_check(corpus: Path = typer.Option(CORPUS)) -> None:
+    """Find every seed paper in the corpus and write them to data/calibration.jsonl."""
+    from .calibration import CALIBRATION, write_calibration
+
+    found = write_calibration(corpus)
+    for seed, rec, how in found:
+        label, color = (f"found ({how})", "green") if rec else ("MISSING", "red")
+        where = ", ".join(rec.get("sources") or []) if rec else ""
+        rprint(f"[{color}]{label:13}[/{color}] {where:36} {seed['title'][:70]}")
+    n = sum(rec is not None for _, rec, _ in found)
+    rprint(f"seeds in the corpus: {n}/{len(found)}; calibration set: {CALIBRATION.relative_to(CORPUS.parents[1])}")
+    rprint("next: amlr screen-llm --stage title_abstract --corpus data/calibration.jsonl")
+
+
 @app.command()
 def dedup(
     inputs: list[Path] = typer.Argument(None),
