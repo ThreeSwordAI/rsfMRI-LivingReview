@@ -22,7 +22,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -75,10 +75,15 @@ _net = threading.local()
 
 
 def _get(url: str, headers: dict | None = None, timeout: int = 60) -> tuple[int, bytes, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     _net.failures = getattr(_net, "failures", 0)
+    _net.last_url = url
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    except ValueError:  # not an absolute URL: the route fails, the run goes on
+        return -1, b"", ""
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
+            _net.last_url = r.geturl()  # after redirects, to resolve relative links on the page
             return r.status, r.read(), r.headers.get("Content-Type", "")
     except urllib.error.HTTPError as e:
         return e.code, b"", ""
@@ -198,7 +203,11 @@ def r_landing(doi: str, cfg) -> bytes | None:
     m = _META.search(body)
     if not m:
         return None
-    url = (m.group(1) or m.group(2)).decode(errors="ignore")
+    page = getattr(_net, "last_url", None) or f"https://doi.org/{doi}"
+    # Some publishers give a relative link (e.g. "/en/download/article-file/…") or HTML entities.
+    url = urllib.parse.urljoin(page, html.unescape((m.group(1) or m.group(2)).decode(errors="ignore")))
+    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
+        return None
     _polite(urllib.parse.urlparse(url).netloc, 1.0)
     _, data, _ = _get(url, {"Accept": "application/pdf"})
     return data if is_pdf(data) else None
@@ -400,7 +409,7 @@ def acquire(record: dict, cfg, skip: set[str] = frozenset()) -> dict:
     """
 
     doi = (record.get("doi") or "").lower()
-    tried, inconclusive = sorted(skip), []
+    tried, inconclusive, errors = sorted(skip), [], {}
     data, route, tier = None, None, None
 
     def attempt(name: str, t: int, fn: Callable[[], bytes | None]) -> bool:
@@ -410,6 +419,10 @@ def acquire(record: dict, cfg, skip: set[str] = frozenset()) -> dict:
             got = fn()
         except Inconclusive:
             inconclusive.append(name)
+            return False
+        except Exception as e:  # an odd page or answer fails this route only, not the whole run
+            errors[name] = f"{type(e).__name__}: {e}"[:200]
+            tried.append(name)
             return False
         if not got and _net.failures:
             # The route never got an answer (network trouble): retry it later instead of ruling it out.
@@ -439,6 +452,8 @@ def acquire(record: dict, cfg, skip: set[str] = frozenset()) -> dict:
         attempt("arxiv_title", 2, by_title)
     row = {"record_id": record["id"], "doi": doi or None, "tried": tried, "inconclusive": inconclusive,
            "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if errors:
+        row["errors"] = errors
     if not data:
         return row | {"status": "not_retrieved", "route": None, "tier": None}
     PDF_DIR.mkdir(parents=True, exist_ok=True)
@@ -513,13 +528,36 @@ def run(corpus: Path, *, limit: int | None = None, workers: int = 4, dry_run: bo
         cfg = TdmConfig(source_path=Path("(none)"))
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     stats: dict[str, int] = {}
-    with ThreadPoolExecutor(max_workers=workers) as pool, LEDGER.open("a", encoding="utf-8") as fh:
-        for row in pool.map(lambda r: acquire(r, cfg, last.get(r["id"], frozenset())), todo):
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-            fh.flush()
-            key = row["route"] or "not_retrieved"
-            stats[key] = stats.get(key, 0) + 1
-    apply(corpus)
+
+    def safe(r: dict) -> dict:
+        try:
+            return acquire(r, cfg, last.get(r["id"], frozenset()))
+        except Exception as e:  # never let one record end the run; a later run tries it again
+            return {"record_id": r["id"], "doi": r.get("doi"), "tried": sorted(last.get(r["id"], ())),
+                    "inconclusive": [], "status": "not_retrieved", "route": None, "tier": None,
+                    "error": f"{type(e).__name__}: {e}"[:300],
+                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+    done = got = 0
+    t0 = note = time.monotonic()
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        with LEDGER.open("a", encoding="utf-8") as fh:
+            for fut in as_completed([pool.submit(safe, r) for r in todo]):
+                row = fut.result()
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                fh.flush()
+                key = row["route"] or "not_retrieved"
+                stats[key] = stats.get(key, 0) + 1
+                done, got = done + 1, got + (row["status"] == "retrieved")
+                if time.monotonic() - note >= 60 or done == len(todo):
+                    left = (time.monotonic() - t0) / done * (len(todo) - done) / 60
+                    print(f"fulltext: {done}/{len(todo)} records tried, {got} retrieved, "
+                          f"about {left:.0f} min left", flush=True)
+                    note = time.monotonic()
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # Ctrl+C: stop at once; finished rows are kept
+        apply(corpus)
     return {"attempted": len(todo), "by_route": stats}
 
 

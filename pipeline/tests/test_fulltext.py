@@ -164,3 +164,61 @@ def test_network_failure_makes_route_inconclusive(monkeypatch):
     monkeypatch.setattr(d, "arxiv_id_by_title", lambda t: None)
     row = d.acquire({"id": "x", "doi": "10.1007/x", "title": "a b c"}, CFG)
     assert row["inconclusive"] == ["springer"] and "springer" not in row["tried"]
+
+
+def test_landing_page_with_relative_pdf_link(monkeypatch):
+    pdf = b"%PDF-1.4" + b"0" * d.MIN_PDF_BYTES
+    seen = []
+
+    def fake_get(url, headers=None, timeout=60):
+        seen.append(url)
+        if url.startswith("https://doi.org/"):
+            d._net.last_url = "https://dergipark.org.tr/en/pub/journal/article/123"
+            return 200, b'<meta name="citation_pdf_url" content="/en/download/article-file/2074520">', "text/html"
+        return 200, pdf, "application/pdf"
+
+    monkeypatch.setattr(d, "_get", fake_get)
+    monkeypatch.setattr(d, "_polite", lambda host, interval: None)
+    assert d.r_landing("10.5555/x", CFG) == pdf
+    assert seen[-1] == "https://dergipark.org.tr/en/download/article-file/2074520"
+
+
+def test_malformed_url_fails_the_route_without_crashing():
+    d._net.failures = 0
+    assert d._get("/en/download/article-file/1") == (-1, b"", "")
+    assert d._net.failures == 0  # not a network failure: the route counts as tried
+
+
+def test_unexpected_error_in_a_route_falls_through(tmp_path, monkeypatch):
+    pdf = b"%PDF-1.4" + b"0" * d.MIN_PDF_BYTES
+
+    def broken(doi, cfg):
+        raise ValueError("unknown url type: '/x'")
+
+    monkeypatch.setattr(d, "PDF_DIR", tmp_path / "docs")
+    monkeypatch.setattr(d, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(d, "DOI_ROUTES", [("landing_page", 1, broken)])
+    monkeypatch.setattr(d, "r_arxiv", lambda aid, cfg: pdf)
+    monkeypatch.setattr(d, "extract_text", lambda p, r: None)
+    row = d.acquire({"id": "x", "doi": "10.5555/x", "arxiv_id": "2101.00001"}, CFG)
+    assert row["route"] == "arxiv" and "landing_page" in row["tried"]
+    assert row["errors"]["landing_page"].startswith("ValueError")
+
+
+def test_one_failing_record_does_not_end_the_run(tmp_path, monkeypatch):
+    corpus, ledger = tmp_path / "corpus.jsonl", tmp_path / "ledger.jsonl"
+    write_jsonl(corpus, [{"id": i, "phase": "screened_in", "doi": f"10.5555/{i}"} for i in ("a", "b", "c")])
+    monkeypatch.setattr(d, "LEDGER", ledger)
+    monkeypatch.setattr(d, "require_mailto", lambda: "x@example.org")
+
+    def fake_acquire(r, cfg, skip=frozenset()):
+        if r["id"] == "b":
+            raise RuntimeError("boom")
+        return {"record_id": r["id"], "doi": r["doi"], "tried": ["unpaywall"], "inconclusive": [],
+                "status": "not_retrieved", "route": None, "tier": None, "at": "2026-12-27T00:00:00+00:00"}
+
+    monkeypatch.setattr(d, "acquire", fake_acquire)
+    result = d.run(corpus, workers=2)
+    rows = {r["record_id"]: r for r in read_jsonl(ledger)}
+    assert result["attempted"] == 3 and set(rows) == {"a", "b", "c"}
+    assert rows["b"]["error"] == "RuntimeError: boom" and rows["b"]["status"] == "not_retrieved"
