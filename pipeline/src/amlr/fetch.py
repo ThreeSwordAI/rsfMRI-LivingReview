@@ -12,20 +12,25 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import os
+import random
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from itertools import product
 from pathlib import Path
 from typing import Callable, Iterator
 
-from . import search
+from . import __version__, search
 from .search import (
-    ARXIV_RPS, MAILTO, RAW, pubmed_window, window_note, STRATEGIES, SYNTAX, _abstract_from_inverted, ads_token, ads_url, arxiv_url,
+    ARXIV_RPS, MAILTO, RAW, pubmed_window, window_note, SYNTAX, _abstract_from_inverted, ads_token, ads_url, arxiv_url,
     europepmc_url, hal_url, http, load_concepts, matches, methods, openalex_url, PREPRINT_FILTER, render, render_arxiv,
     require_mailto, write_strategy,
 )
@@ -39,31 +44,58 @@ class CreditsExhausted(RuntimeError):
     pass
 
 
-def _openalex_get(url: str, *, min_remaining: int = 20) -> dict:
-    """GET without the HttpClient's Retry-After sleep: OpenAlex answers 429 with resets of hours."""
+def _header_num(headers, name: str) -> float | None:
+    try:
+        return float((headers or {}).get(name))
+    except (TypeError, ValueError):
+        return None
+
+
+def _openalex_get(url: str) -> dict:
+    """GET without the HttpClient's Retry-After sleep: OpenAlex answers 429 with resets of hours.
+
+    Since 2026 OpenAlex meters a daily budget (free key: 1 USD a day) and reports it in
+    X-RateLimit-Remaining and X-RateLimit-Credits-Used (cost of this request). The units are not
+    documented, so the stop rule compares the two: pause when fewer than three such requests remain.
+    """
 
     req = urllib.request.Request(url, headers={"User-Agent": f"amlr/0.0.1 (mailto:{MAILTO})"})
     for attempt in range(6):
         time.sleep(1.0)  # OpenAlex also enforces a short-term burst limit on search requests
         try:
             with urllib.request.urlopen(req, timeout=90) as r:
-                remaining = int(r.headers.get("x-ratelimit-remaining", "1000000"))
+                remaining = _header_num(r.headers, "x-ratelimit-remaining")
+                cost = _header_num(r.headers, "x-ratelimit-credits-used")
                 data = json.load(r)
-            if remaining < min_remaining:
-                data["_amlr_stop"] = f"credits nearly exhausted ({remaining} left)"
+            if remaining is not None and cost and remaining < 3 * cost:
+                data["_amlr_stop"] = f"daily budget nearly used up ({remaining:g} left)"
             return data
         except urllib.error.HTTPError as e:
-            remaining = e.headers.get("x-ratelimit-remaining")
-            if e.code == 429 and remaining is not None and int(remaining) < min_remaining:
-                raise CreditsExhausted(f"OpenAlex daily credits exhausted; reset in {e.headers.get('x-ratelimit-reset')} s") from e
+            if e.code in (401, 403):
+                raise PermissionError(f"OpenAlex refused the request (HTTP {e.code}): OPENALEX_API_KEY is missing "
+                                      "or wrong; copy your free key from openalex.org/settings/api") from e
+            if e.code == 429:
+                try:
+                    body = e.read().decode("utf-8", "replace")
+                except Exception:
+                    body = ""
+                remaining = _header_num(e.headers, "x-ratelimit-remaining")
+                if "daily_budget" in body or (remaining is not None and remaining <= 0):
+                    reset = (e.headers or {}).get("x-ratelimit-reset")
+                    raise CreditsExhausted(f"OpenAlex daily budget used up; it resets in {reset} s "
+                                           "(midnight UTC)") from e
             if (e.code == 429 or e.code >= 500) and attempt < 5:
-                # Burst limit (credits remain) or transient server error: back off and retry.
-                wait = int(e.headers.get("Retry-After") or 0) or min(120, 15 * 2**attempt)
+                # Burst limit (budget left) or transient server error: back off and retry.
+                wait = _header_num(e.headers, "Retry-After") or min(120, 15 * 2**attempt)
                 time.sleep(wait)
                 continue
             if e.code == 429:
-                raise CreditsExhausted(f"OpenAlex 429 persisted after backoff (remaining={remaining})") from e
+                raise CreditsExhausted("OpenAlex 429 persisted after backoff") from e
             raise
+        except (OSError, HTTPException, json.JSONDecodeError):  # dropped connection, timeout, cut-off body
+            if attempt == 5:
+                raise
+            time.sleep(min(120, 15 * 2**attempt))
     raise AssertionError("unreachable")
 
 
@@ -84,24 +116,31 @@ def _openalex_record(w: dict) -> dict:
     }
 
 
+OPENALEX_PER_PAGE = 100
+
+
 def fetch_openalex(out_dir: Path = RAW) -> dict:
     """Resumable: the next cursor is checkpointed after every page; rerun to continue."""
 
     q = render(load_concepts(), SYNTAX["openalex"])
     state_path = out_dir / "openalex.state.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
-    if state.get("query") != q or state.get("done"):
+    fresh = state.get("query") != q or state.get("done") or state.get("per_page") != OPENALEX_PER_PAGE
+    if fresh:
         state = {"query": q, "cursor": "*", "started": _now().isoformat(timespec="seconds"),
-                 "stamp": _now().date().isoformat(), "n": 0, "done": False}
+                 "stamp": _now().date().isoformat(), "n": 0, "done": False, "per_page": OPENALEX_PER_PAGE}
     raw_path = out_dir / f"openalex-{state['stamp']}.raw.jsonl"
     rec_path = out_dir / f"openalex-{state['stamp']}.jsonl"
     out_dir.mkdir(parents=True, exist_ok=True)
+    if fresh:  # pages are appended below, so a new pull must not add to an earlier one of the same day
+        raw_path.unlink(missing_ok=True)
+        rec_path.unlink(missing_ok=True)
     stop = None
     try:
         while state["cursor"]:
             # OpenAlex allows at most 100 results per page and needs an API key (OPENALEX_API_KEY)
             # for cursor paging past the first page (policy since Feb 2026).
-            page = _openalex_get(openalex_url(q, per_page=100, cursor=state["cursor"]))
+            page = _openalex_get(openalex_url(q, per_page=OPENALEX_PER_PAGE, cursor=state["cursor"]))
             with raw_path.open("a", encoding="utf-8") as rf, rec_path.open("a", encoding="utf-8") as pf:
                 for w in page["results"]:
                     rf.write(json.dumps(w, ensure_ascii=False, sort_keys=True) + "\n")
@@ -350,38 +389,222 @@ CROSSREF_NON_REPORT = {"component", "dataset", "peer-review", "grant", "database
                        "report-series", "book-set"}
 crossref_skipped: dict[str, int] = {}
 
+CROSSREF_ROWS = 100
+CROSSREF_SELECT = "DOI,title,abstract,author,issued,container-title,type,subject"
+# Each finished sub-query is saved here at once, so a crash or Ctrl+C loses nothing: the next
+# `amlr fetch crossref` fetches only the missing ones. On success the file is renamed
+# crossref-<date>.subqueries.jsonl and kept as the per-subquery log.
+CROSSREF_CHECKPOINT = "crossref.checkpoint.jsonl"
+CROSSREF_RESUME_DAYS = 7  # an older checkpoint is discarded, so one search does not span weeks
+# Polite pool: 3 list requests per second and 3 concurrent ones (Crossref, July 2026). Two workers
+# and 2.5 requests per second stay below both; AMLR_CROSSREF_WORKERS=1..3 changes the workers.
+CROSSREF_RPS = 2.5
+CROSSREF_WORKERS = 2
+CROSSREF_MAX_STREAK = 5  # this many failed sub-queries in a row means an outage: stop and resume later
+CROSSREF_BACKOFF = 5.0  # seconds before the first retry of a request; doubles each time
 
-def _crossref_items(c: dict, rows: int = 100) -> Iterator[Item]:
-    client = http(3.0)
+
+def _crossref_url(sq: str, rows: int = CROSSREF_ROWS) -> str:
+    return "https://api.crossref.org/works?" + urllib.parse.urlencode(
+        {"query.bibliographic": sq, "rows": rows, "mailto": MAILTO,
+         **({"filter": f"from-index-date:{search.WINDOW}"} if search.WINDOW else {}),
+         "select": CROSSREF_SELECT})
+
+
+def _crossref_abstract(it: dict) -> str | None:
+    return html.unescape(_TAGS.sub(" ", it.get("abstract") or "")).strip() or None
+
+
+def _crossref_keep(c: dict, items: list[dict]) -> list[dict]:
+    """The items of one response that can reach the output: reports whose title+abstract match the
+    Boolean logic, and non-report types whose title matches (counted as skipped). Dropping the
+    rest changes nothing downstream: a DOI has the same type and text in every response."""
+
+    kept = []
+    for it in items:
+        title = " ".join(it.get("title") or [])
+        text = title if it.get("type") in CROSSREF_NON_REPORT else f"{title} {_crossref_abstract(it) or ''}"
+        if matches(c, text):
+            kept.append(it)
+    return kept
+
+
+def _crossref_items(saved: dict[str, dict], subqueries: list[str]) -> Iterator[Item]:
+    """Records in sub-query order, first occurrence of each DOI; non-report types are counted."""
+
     seen: set[str] = set()
     crossref_skipped.clear()
-    for sq in crossref_subqueries(c):
-        url = "https://api.crossref.org/works?" + urllib.parse.urlencode(
-            {"query.bibliographic": sq, "rows": rows, "mailto": MAILTO,
-             **({"filter": f"from-index-date:{search.WINDOW}"} if search.WINDOW else {}),
-             "select": "DOI,title,abstract,author,issued,container-title,type,subject"})
-        for it in client.fetch_json(url)["message"]["items"]:
+    for sq in subqueries:
+        for it in saved[sq]["items"]:
             doi = it["DOI"].lower()
             if doi in seen:
                 continue
-            if it.get("type") in CROSSREF_NON_REPORT:
-                seen.add(doi)
-                if matches(c, " ".join(it.get("title") or [])):
-                    crossref_skipped[it["type"]] = crossref_skipped.get(it["type"], 0) + 1
-                continue
-            title = " ".join(it.get("title") or [])
-            abstract = html.unescape(_TAGS.sub(" ", it.get("abstract") or "")).strip() or None
-            if not matches(c, f"{title} {abstract or ''}"):
-                continue
             seen.add(doi)
+            if it.get("type") in CROSSREF_NON_REPORT:
+                crossref_skipped[it["type"]] = crossref_skipped.get(it["type"], 0) + 1
+                continue
             issued = (it.get("issued", {}).get("date-parts") or [[None]])[0][0]
             yield {
-                "id": f"crossref:{doi}", "title": title,
+                "id": f"crossref:{doi}", "title": " ".join(it.get("title") or []),
                 "authors": [f"{a.get('given', '')} {a.get('family', '')}".strip() for a in it.get("author", [])],
                 "year": issued, "venue": (it.get("container-title") or [None])[0], "doi": doi,
-                "abstract": abstract, "keywords": it.get("subject") or [], "type": it.get("type"),
+                "abstract": _crossref_abstract(it), "keywords": it.get("subject") or [], "type": it.get("type"),
                 "source_ids": {"crossref": doi},
             }, it | {"_subquery": sq}
+
+
+class _Stopped(Exception):
+    pass
+
+
+class _Gate:
+    """One request-rate limit shared by the worker threads."""
+
+    def __init__(self, rps: float) -> None:
+        self.interval, self.lock, self.next = 1.0 / rps, threading.Lock(), 0.0
+
+    def wait(self) -> None:
+        with self.lock:
+            now = time.monotonic()
+            slot = max(now, self.next)
+            self.next = slot + self.interval
+        time.sleep(slot - now)
+
+
+def _crossref_get(url: str, gate: _Gate, stop: threading.Event, attempts: int = 6) -> dict:
+    """One response, retried on dropped connections, timeouts, 429 and 5xx (waits 5 s, 10 s ... 80 s)."""
+
+    req = urllib.request.Request(url, headers={"User-Agent": f"amlr/{__version__} (mailto:{MAILTO})"})
+    for attempt in range(attempts):
+        if stop.is_set():
+            raise _Stopped
+        gate.wait()
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.load(r)["message"]
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
+                raise
+            try:
+                wait = min(300.0, float((e.headers or {}).get("Retry-After")))
+            except (TypeError, ValueError):
+                wait = CROSSREF_BACKOFF * 2**attempt
+        except (OSError, HTTPException, json.JSONDecodeError):  # e.g. RemoteDisconnected, timeouts
+            if attempt == attempts - 1:
+                raise
+            wait = CROSSREF_BACKOFF * 2**attempt
+        stop.wait(wait + random.uniform(0, 1))  # returns at once when the run is stopping
+    raise AssertionError("unreachable")
+
+
+def _crossref_key(c: dict, subqueries: list[str], rows: int) -> str:
+    """Everything that decides what a checkpoint holds; any change starts a new one."""
+
+    blob = json.dumps({"subqueries": subqueries, "rows": rows, "select": CROSSREF_SELECT,
+                       "window": search.WINDOW, "concepts": c, "non_report": sorted(CROSSREF_NON_REPORT)},
+                      sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _crossref_load(path: Path) -> tuple[dict, dict[str, dict]]:
+    """Header and {subquery: saved line} of a checkpoint; a line cut off by a crash is skipped."""
+
+    header: dict = {}
+    saved: dict[str, dict] = {}
+    with path.open(encoding="utf-8") as fh:
+        for i, line in enumerate(fh):
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if i == 0:
+                header = rec
+            elif "subquery" in rec:
+                saved[rec["subquery"]] = rec
+    return header, saved
+
+
+def _crossref_open(path: Path, key: str) -> tuple[dict, set[str]]:
+    """Resume a matching checkpoint younger than CROSSREF_RESUME_DAYS, else start a new one. The
+    file is rewritten either way, so a line cut off by a crash cannot spoil the next one."""
+
+    header, saved = _crossref_load(path) if path.exists() else ({}, {})
+    started = header.get("started_utc")
+    young = bool(started) and _now() - datetime.fromisoformat(started) <= timedelta(days=CROSSREF_RESUME_DAYS)
+    if header.get("key") != key or not young:
+        header, saved = {"checkpoint": "crossref", "key": key,
+                         "started_utc": _now().isoformat(timespec="seconds"), "sessions": 0}, {}
+    header["sessions"] = header.get("sessions", 0) + 1
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
+        fh.write(json.dumps(header) + "\n")
+        for rec in saved.values():
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    tmp.replace(path)
+    return header, set(saved)
+
+
+def _say(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def _crossref_fetch_all(c: dict, out_dir: Path, subqueries: list[str], rows: int = CROSSREF_ROWS) -> dict:
+    """Fetch every sub-query into the checkpoint, continuing where an earlier run stopped."""
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / CROSSREF_CHECKPOINT
+    header, done = _crossref_open(path, _crossref_key(c, subqueries, rows))
+    total = len(subqueries)
+    todo = [sq for sq in subqueries if sq not in done]
+    workers = max(1, min(3, int(os.environ.get("AMLR_CROSSREF_WORKERS") or CROSSREF_WORKERS)))
+    if done:
+        _say(f"crossref: resuming; {len(done)}/{total} sub-queries already saved in {path.name} "
+             f"(started {header['started_utc']}; delete that file to start over)")
+    if todo:
+        _say(f"crossref: fetching {len(todo)} sub-queries, {workers} at a time; progress every minute")
+    gate, stop = _Gate(CROSSREF_RPS), threading.Event()
+    failed: list[str] = []
+    streak = fetched = 0
+    t0 = last_note = time.monotonic()
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futures = {pool.submit(_crossref_get, _crossref_url(sq, rows), gate, stop): sq for sq in todo}
+        with path.open("a", encoding="utf-8") as ck:
+            for fut in as_completed(futures):
+                sq = futures[fut]
+                try:
+                    msg = fut.result()
+                except _Stopped:
+                    continue
+                except Exception as e:  # this sub-query stays missing; the next run retries it
+                    failed.append(f"{sq!r}: {type(e).__name__}: {e}")
+                    streak += 1
+                    if streak >= CROSSREF_MAX_STREAK:
+                        break
+                    continue
+                streak = 0
+                items = msg.get("items") or []
+                ck.write(json.dumps({"subquery": sq, "retrieved_utc": _now().isoformat(timespec="seconds"),
+                                     "returned": len(items), "total_results": msg.get("total-results"),
+                                     "items": _crossref_keep(c, items)}, ensure_ascii=False) + "\n")
+                ck.flush()
+                done.add(sq)
+                fetched += 1
+                now = time.monotonic()
+                if now - last_note >= 60 or len(done) == total:
+                    left = (now - t0) / fetched * (total - len(done)) / 60
+                    _say(f"crossref: {len(done)}/{total} sub-queries ({100 * len(done) // total}%), "
+                         f"about {left:.0f} min left")
+                    last_note = now
+    finally:
+        stop.set()
+        pool.shutdown(wait=False, cancel_futures=True)
+    missing = total - len(done)
+    if missing:
+        why = failed[-1] if failed else "interrupted"
+        raise RuntimeError(f"{missing} of {total} sub-queries not fetched yet (last error: {why}). The {len(done)} "
+                           f"finished ones are saved in {path}; run `amlr fetch crossref` again for the rest.")
+    return header
 
 
 # ---------------------------------------------------------------- runner
@@ -409,8 +632,8 @@ def _run(source: str, items: Iterator[Item], query: str, out_dir: Path) -> dict:
             rf.write(json.dumps(raw, ensure_ascii=False, sort_keys=True) + "\n")
             pf.write(json.dumps(rec | {"provenance": _prov(source, stamp)}, ensure_ascii=False) + "\n")
             n += 1
-    write_strategy(source, query + window_note(), n, _file_sha(raw_path), run_at)
-    return {"source": source, "records": n, "records_file": str(rec_path)}
+    strategy = write_strategy(source, query + window_note(), n, _file_sha(raw_path), run_at)
+    return {"source": source, "records": n, "records_file": str(rec_path), "strategy_file": str(strategy)}
 
 
 # ---------------------------------------------------------------- reader submissions (pull requests)
@@ -453,7 +676,7 @@ def _submission_items() -> Iterator[Item]:
 FETCHERS: dict[str, Callable[[Path], dict]] = {
     "openalex": fetch_openalex,
     "arxiv": lambda out: _run("arxiv", _arxiv_multi_items(qs := render_arxiv(load_concepts())),
-                              "Three sub-queries, results merged by arXiv ID:\n" + "\n".join(qs), out),
+                              f"{len(qs)} sub-queries, results merged by arXiv ID:\n" + "\n".join(qs), out),
     "pubmed": lambda out: _run("pubmed", _pubmed_items(q := render(load_concepts(), SYNTAX["pubmed"])), q, out),
     "hal": lambda out: _run("hal", _hal_items(q := render(load_concepts(), SYNTAX["hal"])), q, out),
     "europepmc_biorxiv": lambda out: _run(
@@ -468,13 +691,24 @@ FETCHERS: dict[str, Callable[[Path], dict]] = {
 
 def _fetch_crossref(out: Path) -> dict:
     c = load_concepts()
-    desc = ("query.bibliographic, rows=100, one request per subquery, then local Boolean filter "
-            "(amlr.search.matches) on title+abstract. Non-report types skipped: "
-            + ", ".join(sorted(CROSSREF_NON_REPORT)) + ".\nSubqueries:\n" + "\n".join(crossref_subqueries(c)))
-    result = _run("crossref", _crossref_items(c), desc, out)
+    subqueries = crossref_subqueries(c)
+    header = _crossref_fetch_all(c, out, subqueries)  # raises while any sub-query is missing
+    checkpoint = out / CROSSREF_CHECKPOINT
+    _, saved = _crossref_load(checkpoint)
+    capped = sum((saved[sq].get("total_results") or 0) > CROSSREF_ROWS for sq in subqueries)
+    desc = (f"query.bibliographic, rows={CROSSREF_ROWS} (top hits by relevance), one request per subquery, "
+            "then local Boolean filter (amlr.search.matches) on title+abstract. Non-report types skipped: "
+            + ", ".join(sorted(CROSSREF_NON_REPORT)) + ".\n"
+            f"Retrieved {header['started_utc']} to {max(saved[sq]['retrieved_utc'] for sq in subqueries)} "
+            f"in {header['sessions']} session(s); each subquery fetched once. "
+            f"{sum(saved[sq]['returned'] for sq in subqueries)} items returned; {capped} of {len(subqueries)} "
+            f"subqueries had more than {CROSSREF_ROWS} hits.\nSubqueries:\n" + "\n".join(subqueries))
+    result = _run("crossref", _crossref_items(saved, subqueries), desc, out)
     # Matching non-report items are removed before screening; PRISMA reports them as such.
-    strategy = max(STRATEGIES.glob("crossref-*.txt"))
-    strategy.write_text(strategy.read_text() + f"\nskipped_non_report_matching_title: {json.dumps(crossref_skipped)}\n")
+    strategy = Path(result["strategy_file"])
+    strategy.write_text(strategy.read_text(encoding="utf-8")
+                        + f"\nskipped_non_report_matching_title: {json.dumps(crossref_skipped)}\n", encoding="utf-8")
+    checkpoint.replace(out / f"{strategy.stem}.subqueries.jsonl")
     return result | {"skipped_non_report": dict(crossref_skipped)}
 
 
