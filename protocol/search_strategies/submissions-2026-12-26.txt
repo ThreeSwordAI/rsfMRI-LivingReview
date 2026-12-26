@@ -1,0 +1,9 @@
+source: submissions
+run_at_utc: 2026-12-26T04:03:21+00:00
+amlr_version: 0.0.1
+record_count: 0
+raw_payload_sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+concepts_sha256: 3b23a7f94bfeb36d9b725c072a5909ec8a9c3be4b2ed2bbf531fd8270da687bb
+
+query:
+Reader submissions merged via pull request (submissions/*.yml)

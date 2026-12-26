@@ -1,0 +1,9 @@
+source: openalex
+run_at_utc: 2026-12-26T04:36:59+00:00
+amlr_version: 0.0.1
+record_count: 7716
+raw_payload_sha256: d96471b10a962796a5110d9f814fe214d9166e0c3f11e0f8e67dcbaafeb2d295
+concepts_sha256: 3b23a7f94bfeb36d9b725c072a5909ec8a9c3be4b2ed2bbf531fd8270da687bb
+
+query:
+((("resting state fMRI" OR "resting fMRI" OR rs-fMRI OR rsfMRI OR R-fMRI OR rfMRI OR "resting state functional MRI" OR "resting state functional magnetic resonance" OR "resting state functional connectivity" OR "resting state BOLD" OR "resting state network" OR "intrinsic functional connectivity" OR "intrinsic connectivity network" OR "functional connectome" OR "functional brain network" OR "brain functional network") OR ((fMRI OR "functional MRI" OR "functional magnetic resonance" OR BOLD OR "functional neuroimaging" OR "functional brain imaging") AND ("functional connectivity" OR "functional network" OR "brain network" OR connectome OR "connectivity matrix" OR "connectivity matrices")) OR (ABIDE OR "Autism Brain Imaging Data Exchange" OR ADHD-200 OR ADHD200 OR REST-meta-MDD)) AND ("deep learning" OR "deep neural network" OR "neural network" OR convolutional OR CNN OR "recurrent neural" OR LSTM OR "long short-term memory" OR "graph neural network" OR "graph convolution" OR "graph attention" OR GNN OR GCN OR transformer OR "attention mechanism" OR self-attention OR autoencoder OR auto-encoder OR "generative adversarial" OR "multilayer perceptron" OR "deep belief network" OR "restricted Boltzmann machine" OR "capsule network" OR "state space model" OR mamba OR "representation learning" OR "foundation model" OR self-supervised OR "contrastive learning" OR "masked autoencoder" OR pretrain OR pre-train OR "transfer learning")) OR ("brain foundation model" OR "fMRI foundation model" OR "brain dynamics foundation model" OR BrainLM OR Brain-JEPA OR BrainMass OR BrainGNN OR BrainGB OR "Brain Network Transformer" OR BrainNetCNN)

@@ -1,0 +1,749 @@
+source: crossref
+run_at_utc: 2026-12-26T06:19:29+00:00
+amlr_version: 0.0.1
+record_count: 608
+raw_payload_sha256: a94bc32d7c8b8dfea5b212165206a770971a3339772e233fd521726700f21150
+concepts_sha256: 3b23a7f94bfeb36d9b725c072a5909ec8a9c3be4b2ed2bbf531fd8270da687bb
+
+query:
+query.bibliographic, rows=100 (top hits by relevance), one request per subquery, then local Boolean filter (amlr.search.matches) on title+abstract. Non-report types skipped: book-series, book-set, component, database, dataset, grant, journal, journal-issue, journal-volume, peer-review, proceedings, report-series, standard.
+Retrieved 2026-12-26T05:14:42+00:00 to 2026-12-26T06:19:29+00:00 in 1 session(s); each subquery fetched once. 73079 items returned; 731 of 736 subqueries had more than 100 hits.
+Subqueries:
+resting state fMRI deep learning
+resting state fMRI deep neural network
+resting state fMRI neural network
+resting state fMRI convolutional
+resting state fMRI CNN
+resting state fMRI recurrent neural
+resting state fMRI LSTM
+resting state fMRI long short-term memory
+resting state fMRI graph neural network
+resting state fMRI graph convolution
+resting state fMRI graph attention
+resting state fMRI GNN
+resting state fMRI GCN
+resting state fMRI transformer
+resting state fMRI attention mechanism
+resting state fMRI self-attention
+resting state fMRI autoencoder
+resting state fMRI auto-encoder
+resting state fMRI generative adversarial
+resting state fMRI multilayer perceptron
+resting state fMRI deep belief network
+resting state fMRI restricted Boltzmann machine
+resting state fMRI capsule network
+resting state fMRI state space model
+resting state fMRI mamba
+resting state fMRI representation learning
+resting state fMRI foundation model
+resting state fMRI self-supervised
+resting state fMRI contrastive learning
+resting state fMRI masked autoencoder
+resting state fMRI pretrain
+resting state fMRI pre-train
+resting state fMRI transfer learning
+resting fMRI deep learning
+resting fMRI deep neural network
+resting fMRI neural network
+resting fMRI convolutional
+resting fMRI CNN
+resting fMRI recurrent neural
+resting fMRI LSTM
+resting fMRI long short-term memory
+resting fMRI graph neural network
+resting fMRI graph convolution
+resting fMRI graph attention
+resting fMRI GNN
+resting fMRI GCN
+resting fMRI transformer
+resting fMRI attention mechanism
+resting fMRI self-attention
+resting fMRI autoencoder
+resting fMRI auto-encoder
+resting fMRI generative adversarial
+resting fMRI multilayer perceptron
+resting fMRI deep belief network
+resting fMRI restricted Boltzmann machine
+resting fMRI capsule network
+resting fMRI state space model
+resting fMRI mamba
+resting fMRI representation learning
+resting fMRI foundation model
+resting fMRI self-supervised
+resting fMRI contrastive learning
+resting fMRI masked autoencoder
+resting fMRI pretrain
+resting fMRI pre-train
+resting fMRI transfer learning
+rs-fMRI deep learning
+rs-fMRI deep neural network
+rs-fMRI neural network
+rs-fMRI convolutional
+rs-fMRI CNN
+rs-fMRI recurrent neural
+rs-fMRI LSTM
+rs-fMRI long short-term memory
+rs-fMRI graph neural network
+rs-fMRI graph convolution
+rs-fMRI graph attention
+rs-fMRI GNN
+rs-fMRI GCN
+rs-fMRI transformer
+rs-fMRI attention mechanism
+rs-fMRI self-attention
+rs-fMRI autoencoder
+rs-fMRI auto-encoder
+rs-fMRI generative adversarial
+rs-fMRI multilayer perceptron
+rs-fMRI deep belief network
+rs-fMRI restricted Boltzmann machine
+rs-fMRI capsule network
+rs-fMRI state space model
+rs-fMRI mamba
+rs-fMRI representation learning
+rs-fMRI foundation model
+rs-fMRI self-supervised
+rs-fMRI contrastive learning
+rs-fMRI masked autoencoder
+rs-fMRI pretrain
+rs-fMRI pre-train
+rs-fMRI transfer learning
+rsfMRI deep learning
+rsfMRI deep neural network
+rsfMRI neural network
+rsfMRI convolutional
+rsfMRI CNN
+rsfMRI recurrent neural
+rsfMRI LSTM
+rsfMRI long short-term memory
+rsfMRI graph neural network
+rsfMRI graph convolution
+rsfMRI graph attention
+rsfMRI GNN
+rsfMRI GCN
+rsfMRI transformer
+rsfMRI attention mechanism
+rsfMRI self-attention
+rsfMRI autoencoder
+rsfMRI auto-encoder
+rsfMRI generative adversarial
+rsfMRI multilayer perceptron
+rsfMRI deep belief network
+rsfMRI restricted Boltzmann machine
+rsfMRI capsule network
+rsfMRI state space model
+rsfMRI mamba
+rsfMRI representation learning
+rsfMRI foundation model
+rsfMRI self-supervised
+rsfMRI contrastive learning
+rsfMRI masked autoencoder
+rsfMRI pretrain
+rsfMRI pre-train
+rsfMRI transfer learning
+R-fMRI deep learning
+R-fMRI deep neural network
+R-fMRI neural network
+R-fMRI convolutional
+R-fMRI CNN
+R-fMRI recurrent neural
+R-fMRI LSTM
+R-fMRI long short-term memory
+R-fMRI graph neural network
+R-fMRI graph convolution
+R-fMRI graph attention
+R-fMRI GNN
+R-fMRI GCN
+R-fMRI transformer
+R-fMRI attention mechanism
+R-fMRI self-attention
+R-fMRI autoencoder
+R-fMRI auto-encoder
+R-fMRI generative adversarial
+R-fMRI multilayer perceptron
+R-fMRI deep belief network
+R-fMRI restricted Boltzmann machine
+R-fMRI capsule network
+R-fMRI state space model
+R-fMRI mamba
+R-fMRI representation learning
+R-fMRI foundation model
+R-fMRI self-supervised
+R-fMRI contrastive learning
+R-fMRI masked autoencoder
+R-fMRI pretrain
+R-fMRI pre-train
+R-fMRI transfer learning
+rfMRI deep learning
+rfMRI deep neural network
+rfMRI neural network
+rfMRI convolutional
+rfMRI CNN
+rfMRI recurrent neural
+rfMRI LSTM
+rfMRI long short-term memory
+rfMRI graph neural network
+rfMRI graph convolution
+rfMRI graph attention
+rfMRI GNN
+rfMRI GCN
+rfMRI transformer
+rfMRI attention mechanism
+rfMRI self-attention
+rfMRI autoencoder
+rfMRI auto-encoder
+rfMRI generative adversarial
+rfMRI multilayer perceptron
+rfMRI deep belief network
+rfMRI restricted Boltzmann machine
+rfMRI capsule network
+rfMRI state space model
+rfMRI mamba
+rfMRI representation learning
+rfMRI foundation model
+rfMRI self-supervised
+rfMRI contrastive learning
+rfMRI masked autoencoder
+rfMRI pretrain
+rfMRI pre-train
+rfMRI transfer learning
+resting state functional MRI deep learning
+resting state functional MRI deep neural network
+resting state functional MRI neural network
+resting state functional MRI convolutional
+resting state functional MRI CNN
+resting state functional MRI recurrent neural
+resting state functional MRI LSTM
+resting state functional MRI long short-term memory
+resting state functional MRI graph neural network
+resting state functional MRI graph convolution
+resting state functional MRI graph attention
+resting state functional MRI GNN
+resting state functional MRI GCN
+resting state functional MRI transformer
+resting state functional MRI attention mechanism
+resting state functional MRI self-attention
+resting state functional MRI autoencoder
+resting state functional MRI auto-encoder
+resting state functional MRI generative adversarial
+resting state functional MRI multilayer perceptron
+resting state functional MRI deep belief network
+resting state functional MRI restricted Boltzmann machine
+resting state functional MRI capsule network
+resting state functional MRI state space model
+resting state functional MRI mamba
+resting state functional MRI representation learning
+resting state functional MRI foundation model
+resting state functional MRI self-supervised
+resting state functional MRI contrastive learning
+resting state functional MRI masked autoencoder
+resting state functional MRI pretrain
+resting state functional MRI pre-train
+resting state functional MRI transfer learning
+resting state functional magnetic resonance deep learning
+resting state functional magnetic resonance deep neural network
+resting state functional magnetic resonance neural network
+resting state functional magnetic resonance convolutional
+resting state functional magnetic resonance CNN
+resting state functional magnetic resonance recurrent neural
+resting state functional magnetic resonance LSTM
+resting state functional magnetic resonance long short-term memory
+resting state functional magnetic resonance graph neural network
+resting state functional magnetic resonance graph convolution
+resting state functional magnetic resonance graph attention
+resting state functional magnetic resonance GNN
+resting state functional magnetic resonance GCN
+resting state functional magnetic resonance transformer
+resting state functional magnetic resonance attention mechanism
+resting state functional magnetic resonance self-attention
+resting state functional magnetic resonance autoencoder
+resting state functional magnetic resonance auto-encoder
+resting state functional magnetic resonance generative adversarial
+resting state functional magnetic resonance multilayer perceptron
+resting state functional magnetic resonance deep belief network
+resting state functional magnetic resonance restricted Boltzmann machine
+resting state functional magnetic resonance capsule network
+resting state functional magnetic resonance state space model
+resting state functional magnetic resonance mamba
+resting state functional magnetic resonance representation learning
+resting state functional magnetic resonance foundation model
+resting state functional magnetic resonance self-supervised
+resting state functional magnetic resonance contrastive learning
+resting state functional magnetic resonance masked autoencoder
+resting state functional magnetic resonance pretrain
+resting state functional magnetic resonance pre-train
+resting state functional magnetic resonance transfer learning
+resting state functional connectivity deep learning
+resting state functional connectivity deep neural network
+resting state functional connectivity neural network
+resting state functional connectivity convolutional
+resting state functional connectivity CNN
+resting state functional connectivity recurrent neural
+resting state functional connectivity LSTM
+resting state functional connectivity long short-term memory
+resting state functional connectivity graph neural network
+resting state functional connectivity graph convolution
+resting state functional connectivity graph attention
+resting state functional connectivity GNN
+resting state functional connectivity GCN
+resting state functional connectivity transformer
+resting state functional connectivity attention mechanism
+resting state functional connectivity self-attention
+resting state functional connectivity autoencoder
+resting state functional connectivity auto-encoder
+resting state functional connectivity generative adversarial
+resting state functional connectivity multilayer perceptron
+resting state functional connectivity deep belief network
+resting state functional connectivity restricted Boltzmann machine
+resting state functional connectivity capsule network
+resting state functional connectivity state space model
+resting state functional connectivity mamba
+resting state functional connectivity representation learning
+resting state functional connectivity foundation model
+resting state functional connectivity self-supervised
+resting state functional connectivity contrastive learning
+resting state functional connectivity masked autoencoder
+resting state functional connectivity pretrain
+resting state functional connectivity pre-train
+resting state functional connectivity transfer learning
+resting state BOLD deep learning
+resting state BOLD deep neural network
+resting state BOLD neural network
+resting state BOLD convolutional
+resting state BOLD CNN
+resting state BOLD recurrent neural
+resting state BOLD LSTM
+resting state BOLD long short-term memory
+resting state BOLD graph neural network
+resting state BOLD graph convolution
+resting state BOLD graph attention
+resting state BOLD GNN
+resting state BOLD GCN
+resting state BOLD transformer
+resting state BOLD attention mechanism
+resting state BOLD self-attention
+resting state BOLD autoencoder
+resting state BOLD auto-encoder
+resting state BOLD generative adversarial
+resting state BOLD multilayer perceptron
+resting state BOLD deep belief network
+resting state BOLD restricted Boltzmann machine
+resting state BOLD capsule network
+resting state BOLD state space model
+resting state BOLD mamba
+resting state BOLD representation learning
+resting state BOLD foundation model
+resting state BOLD self-supervised
+resting state BOLD contrastive learning
+resting state BOLD masked autoencoder
+resting state BOLD pretrain
+resting state BOLD pre-train
+resting state BOLD transfer learning
+resting state network deep learning
+resting state network deep neural network
+resting state network neural network
+resting state network convolutional
+resting state network CNN
+resting state network recurrent neural
+resting state network LSTM
+resting state network long short-term memory
+resting state network graph neural network
+resting state network graph convolution
+resting state network graph attention
+resting state network GNN
+resting state network GCN
+resting state network transformer
+resting state network attention mechanism
+resting state network self-attention
+resting state network autoencoder
+resting state network auto-encoder
+resting state network generative adversarial
+resting state network multilayer perceptron
+resting state network deep belief network
+resting state network restricted Boltzmann machine
+resting state network capsule network
+resting state network state space model
+resting state network mamba
+resting state network representation learning
+resting state network foundation model
+resting state network self-supervised
+resting state network contrastive learning
+resting state network masked autoencoder
+resting state network pretrain
+resting state network pre-train
+resting state network transfer learning
+intrinsic functional connectivity deep learning
+intrinsic functional connectivity deep neural network
+intrinsic functional connectivity neural network
+intrinsic functional connectivity convolutional
+intrinsic functional connectivity CNN
+intrinsic functional connectivity recurrent neural
+intrinsic functional connectivity LSTM
+intrinsic functional connectivity long short-term memory
+intrinsic functional connectivity graph neural network
+intrinsic functional connectivity graph convolution
+intrinsic functional connectivity graph attention
+intrinsic functional connectivity GNN
+intrinsic functional connectivity GCN
+intrinsic functional connectivity transformer
+intrinsic functional connectivity attention mechanism
+intrinsic functional connectivity self-attention
+intrinsic functional connectivity autoencoder
+intrinsic functional connectivity auto-encoder
+intrinsic functional connectivity generative adversarial
+intrinsic functional connectivity multilayer perceptron
+intrinsic functional connectivity deep belief network
+intrinsic functional connectivity restricted Boltzmann machine
+intrinsic functional connectivity capsule network
+intrinsic functional connectivity state space model
+intrinsic functional connectivity mamba
+intrinsic functional connectivity representation learning
+intrinsic functional connectivity foundation model
+intrinsic functional connectivity self-supervised
+intrinsic functional connectivity contrastive learning
+intrinsic functional connectivity masked autoencoder
+intrinsic functional connectivity pretrain
+intrinsic functional connectivity pre-train
+intrinsic functional connectivity transfer learning
+intrinsic connectivity network deep learning
+intrinsic connectivity network deep neural network
+intrinsic connectivity network neural network
+intrinsic connectivity network convolutional
+intrinsic connectivity network CNN
+intrinsic connectivity network recurrent neural
+intrinsic connectivity network LSTM
+intrinsic connectivity network long short-term memory
+intrinsic connectivity network graph neural network
+intrinsic connectivity network graph convolution
+intrinsic connectivity network graph attention
+intrinsic connectivity network GNN
+intrinsic connectivity network GCN
+intrinsic connectivity network transformer
+intrinsic connectivity network attention mechanism
+intrinsic connectivity network self-attention
+intrinsic connectivity network autoencoder
+intrinsic connectivity network auto-encoder
+intrinsic connectivity network generative adversarial
+intrinsic connectivity network multilayer perceptron
+intrinsic connectivity network deep belief network
+intrinsic connectivity network restricted Boltzmann machine
+intrinsic connectivity network capsule network
+intrinsic connectivity network state space model
+intrinsic connectivity network mamba
+intrinsic connectivity network representation learning
+intrinsic connectivity network foundation model
+intrinsic connectivity network self-supervised
+intrinsic connectivity network contrastive learning
+intrinsic connectivity network masked autoencoder
+intrinsic connectivity network pretrain
+intrinsic connectivity network pre-train
+intrinsic connectivity network transfer learning
+functional connectome deep learning
+functional connectome deep neural network
+functional connectome neural network
+functional connectome convolutional
+functional connectome CNN
+functional connectome recurrent neural
+functional connectome LSTM
+functional connectome long short-term memory
+functional connectome graph neural network
+functional connectome graph convolution
+functional connectome graph attention
+functional connectome GNN
+functional connectome GCN
+functional connectome transformer
+functional connectome attention mechanism
+functional connectome self-attention
+functional connectome autoencoder
+functional connectome auto-encoder
+functional connectome generative adversarial
+functional connectome multilayer perceptron
+functional connectome deep belief network
+functional connectome restricted Boltzmann machine
+functional connectome capsule network
+functional connectome state space model
+functional connectome mamba
+functional connectome representation learning
+functional connectome foundation model
+functional connectome self-supervised
+functional connectome contrastive learning
+functional connectome masked autoencoder
+functional connectome pretrain
+functional connectome pre-train
+functional connectome transfer learning
+functional brain network deep learning
+functional brain network deep neural network
+functional brain network neural network
+functional brain network convolutional
+functional brain network CNN
+functional brain network recurrent neural
+functional brain network LSTM
+functional brain network long short-term memory
+functional brain network graph neural network
+functional brain network graph convolution
+functional brain network graph attention
+functional brain network GNN
+functional brain network GCN
+functional brain network transformer
+functional brain network attention mechanism
+functional brain network self-attention
+functional brain network autoencoder
+functional brain network auto-encoder
+functional brain network generative adversarial
+functional brain network multilayer perceptron
+functional brain network deep belief network
+functional brain network restricted Boltzmann machine
+functional brain network capsule network
+functional brain network state space model
+functional brain network mamba
+functional brain network representation learning
+functional brain network foundation model
+functional brain network self-supervised
+functional brain network contrastive learning
+functional brain network masked autoencoder
+functional brain network pretrain
+functional brain network pre-train
+functional brain network transfer learning
+brain functional network deep learning
+brain functional network deep neural network
+brain functional network neural network
+brain functional network convolutional
+brain functional network CNN
+brain functional network recurrent neural
+brain functional network LSTM
+brain functional network long short-term memory
+brain functional network graph neural network
+brain functional network graph convolution
+brain functional network graph attention
+brain functional network GNN
+brain functional network GCN
+brain functional network transformer
+brain functional network attention mechanism
+brain functional network self-attention
+brain functional network autoencoder
+brain functional network auto-encoder
+brain functional network generative adversarial
+brain functional network multilayer perceptron
+brain functional network deep belief network
+brain functional network restricted Boltzmann machine
+brain functional network capsule network
+brain functional network state space model
+brain functional network mamba
+brain functional network representation learning
+brain functional network foundation model
+brain functional network self-supervised
+brain functional network contrastive learning
+brain functional network masked autoencoder
+brain functional network pretrain
+brain functional network pre-train
+brain functional network transfer learning
+fMRI functional connectivity deep learning
+fMRI functional connectivity deep neural network
+fMRI functional connectivity neural network
+fMRI functional connectivity convolutional
+fMRI functional connectivity CNN
+fMRI functional connectivity recurrent neural
+fMRI functional connectivity LSTM
+fMRI functional connectivity long short-term memory
+fMRI functional connectivity graph neural network
+fMRI functional connectivity graph convolution
+fMRI functional connectivity graph attention
+fMRI functional connectivity GNN
+fMRI functional connectivity GCN
+fMRI functional connectivity transformer
+fMRI functional connectivity attention mechanism
+fMRI functional connectivity self-attention
+fMRI functional connectivity autoencoder
+fMRI functional connectivity auto-encoder
+fMRI functional connectivity generative adversarial
+fMRI functional connectivity multilayer perceptron
+fMRI functional connectivity deep belief network
+fMRI functional connectivity restricted Boltzmann machine
+fMRI functional connectivity capsule network
+fMRI functional connectivity state space model
+fMRI functional connectivity mamba
+fMRI functional connectivity representation learning
+fMRI functional connectivity foundation model
+fMRI functional connectivity self-supervised
+fMRI functional connectivity contrastive learning
+fMRI functional connectivity masked autoencoder
+fMRI functional connectivity pretrain
+fMRI functional connectivity pre-train
+fMRI functional connectivity transfer learning
+ABIDE deep learning
+ABIDE deep neural network
+ABIDE neural network
+ABIDE convolutional
+ABIDE CNN
+ABIDE recurrent neural
+ABIDE LSTM
+ABIDE long short-term memory
+ABIDE graph neural network
+ABIDE graph convolution
+ABIDE graph attention
+ABIDE GNN
+ABIDE GCN
+ABIDE transformer
+ABIDE attention mechanism
+ABIDE self-attention
+ABIDE autoencoder
+ABIDE auto-encoder
+ABIDE generative adversarial
+ABIDE multilayer perceptron
+ABIDE deep belief network
+ABIDE restricted Boltzmann machine
+ABIDE capsule network
+ABIDE state space model
+ABIDE mamba
+ABIDE representation learning
+ABIDE foundation model
+ABIDE self-supervised
+ABIDE contrastive learning
+ABIDE masked autoencoder
+ABIDE pretrain
+ABIDE pre-train
+ABIDE transfer learning
+Autism Brain Imaging Data Exchange deep learning
+Autism Brain Imaging Data Exchange deep neural network
+Autism Brain Imaging Data Exchange neural network
+Autism Brain Imaging Data Exchange convolutional
+Autism Brain Imaging Data Exchange CNN
+Autism Brain Imaging Data Exchange recurrent neural
+Autism Brain Imaging Data Exchange LSTM
+Autism Brain Imaging Data Exchange long short-term memory
+Autism Brain Imaging Data Exchange graph neural network
+Autism Brain Imaging Data Exchange graph convolution
+Autism Brain Imaging Data Exchange graph attention
+Autism Brain Imaging Data Exchange GNN
+Autism Brain Imaging Data Exchange GCN
+Autism Brain Imaging Data Exchange transformer
+Autism Brain Imaging Data Exchange attention mechanism
+Autism Brain Imaging Data Exchange self-attention
+Autism Brain Imaging Data Exchange autoencoder
+Autism Brain Imaging Data Exchange auto-encoder
+Autism Brain Imaging Data Exchange generative adversarial
+Autism Brain Imaging Data Exchange multilayer perceptron
+Autism Brain Imaging Data Exchange deep belief network
+Autism Brain Imaging Data Exchange restricted Boltzmann machine
+Autism Brain Imaging Data Exchange capsule network
+Autism Brain Imaging Data Exchange state space model
+Autism Brain Imaging Data Exchange mamba
+Autism Brain Imaging Data Exchange representation learning
+Autism Brain Imaging Data Exchange foundation model
+Autism Brain Imaging Data Exchange self-supervised
+Autism Brain Imaging Data Exchange contrastive learning
+Autism Brain Imaging Data Exchange masked autoencoder
+Autism Brain Imaging Data Exchange pretrain
+Autism Brain Imaging Data Exchange pre-train
+Autism Brain Imaging Data Exchange transfer learning
+ADHD-200 deep learning
+ADHD-200 deep neural network
+ADHD-200 neural network
+ADHD-200 convolutional
+ADHD-200 CNN
+ADHD-200 recurrent neural
+ADHD-200 LSTM
+ADHD-200 long short-term memory
+ADHD-200 graph neural network
+ADHD-200 graph convolution
+ADHD-200 graph attention
+ADHD-200 GNN
+ADHD-200 GCN
+ADHD-200 transformer
+ADHD-200 attention mechanism
+ADHD-200 self-attention
+ADHD-200 autoencoder
+ADHD-200 auto-encoder
+ADHD-200 generative adversarial
+ADHD-200 multilayer perceptron
+ADHD-200 deep belief network
+ADHD-200 restricted Boltzmann machine
+ADHD-200 capsule network
+ADHD-200 state space model
+ADHD-200 mamba
+ADHD-200 representation learning
+ADHD-200 foundation model
+ADHD-200 self-supervised
+ADHD-200 contrastive learning
+ADHD-200 masked autoencoder
+ADHD-200 pretrain
+ADHD-200 pre-train
+ADHD-200 transfer learning
+ADHD200 deep learning
+ADHD200 deep neural network
+ADHD200 neural network
+ADHD200 convolutional
+ADHD200 CNN
+ADHD200 recurrent neural
+ADHD200 LSTM
+ADHD200 long short-term memory
+ADHD200 graph neural network
+ADHD200 graph convolution
+ADHD200 graph attention
+ADHD200 GNN
+ADHD200 GCN
+ADHD200 transformer
+ADHD200 attention mechanism
+ADHD200 self-attention
+ADHD200 autoencoder
+ADHD200 auto-encoder
+ADHD200 generative adversarial
+ADHD200 multilayer perceptron
+ADHD200 deep belief network
+ADHD200 restricted Boltzmann machine
+ADHD200 capsule network
+ADHD200 state space model
+ADHD200 mamba
+ADHD200 representation learning
+ADHD200 foundation model
+ADHD200 self-supervised
+ADHD200 contrastive learning
+ADHD200 masked autoencoder
+ADHD200 pretrain
+ADHD200 pre-train
+ADHD200 transfer learning
+REST-meta-MDD deep learning
+REST-meta-MDD deep neural network
+REST-meta-MDD neural network
+REST-meta-MDD convolutional
+REST-meta-MDD CNN
+REST-meta-MDD recurrent neural
+REST-meta-MDD LSTM
+REST-meta-MDD long short-term memory
+REST-meta-MDD graph neural network
+REST-meta-MDD graph convolution
+REST-meta-MDD graph attention
+REST-meta-MDD GNN
+REST-meta-MDD GCN
+REST-meta-MDD transformer
+REST-meta-MDD attention mechanism
+REST-meta-MDD self-attention
+REST-meta-MDD autoencoder
+REST-meta-MDD auto-encoder
+REST-meta-MDD generative adversarial
+REST-meta-MDD multilayer perceptron
+REST-meta-MDD deep belief network
+REST-meta-MDD restricted Boltzmann machine
+REST-meta-MDD capsule network
+REST-meta-MDD state space model
+REST-meta-MDD mamba
+REST-meta-MDD representation learning
+REST-meta-MDD foundation model
+REST-meta-MDD self-supervised
+REST-meta-MDD contrastive learning
+REST-meta-MDD masked autoencoder
+REST-meta-MDD pretrain
+REST-meta-MDD pre-train
+REST-meta-MDD transfer learning
+brain foundation model
+fMRI foundation model
+brain dynamics foundation model
+BrainLM
+Brain-JEPA
+BrainMass
+BrainGNN
+BrainGB
+Brain Network Transformer
+BrainNetCNN
+
+skipped_non_report_matching_title: {"peer-review": 36, "dataset": 1, "component": 2}
