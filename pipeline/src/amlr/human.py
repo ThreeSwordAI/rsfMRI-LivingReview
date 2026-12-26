@@ -15,6 +15,7 @@ corpus. Rules for applying them:
 from __future__ import annotations
 
 import hashlib
+import math
 import json
 import re
 from collections import Counter
@@ -232,7 +233,8 @@ def build_queue(corpus: Path, out: Path = QUEUE) -> dict:
     for rid in ta_sample(records):
         r = by_id.get(rid)
         if r is not None:
-            ta.append({**_item(r), "panel": _votes(r, Stage.title_abstract.value)})
+            # No phase: after screening it is the panel's decision, and this queue is labelled blind.
+            ta.append({**_item(r), "phase": None, "panel": _votes(r, Stage.title_abstract.value)})
 
     # Panel includes first: an error there changes the synthesis, an error in an exclude does not.
     splits = sorted((r for r in records if _is_split(r)),
@@ -387,6 +389,35 @@ def apply(corpus: Path, ledger: Path = LABELS) -> dict:
     return dict(counts)
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> list[float] | None:
+    """Wilson score 95 % interval for k successes in n (PROTOCOL §6)."""
+
+    if not n:
+        return None
+    p, z2 = k / n, z * z
+    centre, half = (p + z2 / (2 * n)) / (1 + z2 / n), z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+    return [round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)]
+
+
+def validation_report(corpus: Path, ledger: Path = LABELS) -> dict:
+    """PROTOCOL §6: sensitivity and specificity from the blind labels (primary), from the labels
+    as finally decided (secondary), and on the seed set, since few of 200 random records are
+    eligible."""
+
+    from .calibration import find_seeds, load_seeds
+
+    seeds = [r for _, r, _ in find_seeds(read_jsonl(corpus), load_seeds()) if r]
+    voted = [v for v in (_votes(r, Stage.title_abstract.value) for r in seeds) if v]
+    included = sum(1 for v in voted if v["include"])
+    return {
+        "primary_blind_labels": report(corpus, ledger, blind=True),
+        "secondary_final_labels": report(corpus, ledger, blind=False),
+        "seed_set_title_abstract": {"seeds_in_corpus": len(seeds), "panel_included": included,
+                                    "sensitivity": included / len(voted) if voted else None,
+                                    "sensitivity_ci95": wilson(included, len(voted))},
+    }
+
+
 def report(corpus: Path, ledger: Path = LABELS, blind: bool = False) -> dict:
     """Panel sensitivity/specificity against the author on the title/abstract sample, and
     agreement on full-text splits (PROTOCOL §6)."""
@@ -404,12 +435,14 @@ def report(corpus: Path, ledger: Path = LABELS, blind: bool = False) -> dict:
             if q != queue or rid not in by_id:
                 continue
             if queue == "ta_sample":
-                # Amendment 7: the author's final label counts; first (blind) answers with
-                # blind=True.
                 if lab.get("saw_panel") and not lab.get("blind"):
                     not_blind += 1
                 if blind:
-                    lab = lab.get("blind") or lab
+                    # Primary analysis (PROTOCOL §6): the first answer, given before the panel's votes
+                    # were shown. A label decided after peeking at the votes has none and is left out.
+                    if not lab.get("blind"):
+                        continue
+                    lab = lab["blind"]
             if lab.get("include") is None:
                 continue
             panel = _votes(by_id[rid], stage.value)
@@ -425,7 +458,9 @@ def report(corpus: Path, ledger: Path = LABELS, blind: bool = False) -> dict:
         out[queue] = {"labelled": n, "author_include": tp + fn, "panel_tp": tp, "panel_fn": fn,
                       "panel_tn": tn, "panel_fp": fp,
                       "sensitivity": tp / (tp + fn) if tp + fn else None,
+                      "sensitivity_ci95": wilson(tp, tp + fn),
                       "specificity": tn / (tn + fp) if tn + fp else None,
+                      "specificity_ci95": wilson(tn, tn + fp),
                       "agreement": po,
                       "cohen_kappa": (po - pe) / (1 - pe) if n and pe is not None and pe < 1 else None,
                       "seen_panel_before_deciding": not_blind}

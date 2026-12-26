@@ -320,10 +320,11 @@
       '<table class="hc-votes"><tbody>' + rows + "</tbody></table></div>";
   }
 
-  function headerHtml(it) {
+  function headerHtml(it, hidePhase) {
     var badges = [];
     if (it.abstract_only) badges.push('<span class="hc-badge">assessed on abstract only</span>');
-    if (it.phase) badges.push('<span class="hc-badge subtle">' + esc(human(it.phase)) + "</span>");
+    // The phase is the panel's decision: in a blind queue it stays hidden until the author decides.
+    if (it.phase && !hidePhase) badges.push('<span class="hc-badge subtle">' + esc(human(it.phase)) + "</span>");
     var title = it.link ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(strip(it.title)) + "</a>"
       : esc(strip(it.title));
     return '<h2 class="hc-title">' + title + "</h2>" +
@@ -353,7 +354,7 @@
       '" data-act="unsure" title="Unsure (U): kept, not applied">Unsure <kbd>U</kbd></button>';
 
     var stage = q.id === "seeds" ? (it.stage === "full_text" ? "full text" : "title/abstract") : q.stage;
-    var out = headerHtml(it) + abstractHtml(it);
+    var out = headerHtml(it, !reveal) + abstractHtml(it);
     out += '<div class="hc-decide"><div class="hc-decide-head">Your decision at ' + esc(stage) +
       (l ? " " + chip(l.include, l.reason) + ' <button type="button" class="hc-link" data-act="clear">clear</button>' : "") +
       '</div><div class="hc-btns">' + btns + "</div>" +

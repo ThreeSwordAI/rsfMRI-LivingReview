@@ -8,17 +8,18 @@ These are the items the protocol (§6 *Validation*, §7) leaves to the author. E
 one item at a time. Your labels are saved in this browser only. **Export** downloads them as a
 JSON file, and `amlr human-import <file>` writes them into the review.
 
-- **Title/abstract sample:** 200 records drawn at random from the screened records. The panel
-  votes stay hidden until you decide, so this label is independent and measures the panel's
-  sensitivity and specificity.
+- **Title/abstract sample:** 200 records drawn at random from the screened records. The panel's
+  votes and decision stay hidden until you decide, so this first answer is blind and measures the
+  panel's sensitivity and specificity (the protocol's primary analysis). If you show the votes
+  with <kbd>V</kbd> before deciding, that record no longer counts as blind.
 - **Full-text splits:** all reports where one of the three models disagreed. Your decision
   replaces the panel decision. Panel includes are listed first.
 - **Extraction conflicts:** fields where all three extractors gave different answers. Pick one of
   their answers or enter your own.
-- **Seed papers:** the known-item set, including the PULS brainbot papers the panel excluded as
-  single-agent (E1).
+- **Seed papers:** the 15 known eligible papers of the seed set; the panel included all of them
+  at calibration.
 
-Keys: <kbd>I</kbd> include · <kbd>1</kbd>–<kbd>6</kbd> exclude with E1–E6 · <kbd>U</kbd> unsure ·
+Keys: <kbd>I</kbd> include · <kbd>1</kbd>–<kbd>5</kbd> exclude with E1–E5 · <kbd>U</kbd> unsure ·
 <kbd>←</kbd>/<kbd>→</kbd> previous/next · <kbd>N</kbd> next open item · <kbd>V</kbd> show the
 panel votes.
 

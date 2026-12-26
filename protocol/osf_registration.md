@@ -1,10 +1,11 @@
 # OSF registration — prefill text (Generalized Systematic Review Registration)
 
-Paste these answers into the OSF Registries form "Generalized Systematic Review Registration".
-Register **before the corpus is screened** (prospective registration), after the pre-screening
-freeze and the tag `protocol-v1`; then add the DOI to `PROTOCOL.md` §14 and the Methods page.
-The only screening decisions before registration are those of the calibration run on the 15 seed
-records, which the protocol requires before the pre-screening freeze (`PROTOCOL.md` §6).
+Paste these answers into the OSF Registries form "Generalized Systematic Review Registration",
+then add the DOI to `PROTOCOL.md` §14 and the Methods page. The protocol, prompts, panel models
+and search strategy were frozen and tagged `protocol-v1` (GitHub commit `9008db6`, 26 December
+2026, 10:17 UTC) before the first screening vote of the main run. The registration itself is
+submitted after the title/abstract screening by the panel; the stage of the review at
+registration is stated below.
 
 **Title:** Deep learning and foundation models for rs-fMRI-based prediction: a living systematic
 review (PRISMA 2020)
@@ -34,8 +35,10 @@ Intelligence and Robotics.
 - **Review stages completed at registration:** preparation; search development and validation
   (seed recall 15/15 in pilot 2); the full search, run on 25–26 December 2026 (13,158 records,
   8,148 after deduplication; all 15 seed papers in the corpus); calibration of the screening panel
-  on the 15 seed records (all 15 included with the frozen prompt). Not started: screening of the
-  corpus, full-text retrieval, extraction, synthesis.
+  on the 15 seed records (all 15 included with the frozen prompt); protocol freeze and tag
+  `protocol-v1`; title/abstract screening of the 8,148 records by the LLM panel (26 December
+  2026). Not started: the author's blind validation of the title/abstract decisions, full-text
+  retrieval, full-text screening, extraction, synthesis.
 - **Start date:** 2026-12-25 (protocol drafted). **End date:** open (living review, monthly
   updates).
 - **Background:** Deep-learning and foundation models are increasingly used to predict clinical
@@ -62,7 +65,7 @@ Intelligence and Robotics.
   specific D4 BOLD measurement validity and D6 attribution reliability).
 - **Software:** `amlr` pipeline (Python), repository above.
 - **Funding:** none specific; language models served by Blablador (Jülich Supercomputing Centre)
-  and, for subscriber-only full texts, the NHR@FAU LLM gateway if access is granted.
+  and, for subscriber-only full texts, the NHR@FAU LLM gateway.
 - **Conflicts of interest:** S. Bayer is affiliated with Siemens Healthineers, a manufacturer of
   MRI systems; the other authors to declare on the form.
 - **Overlapping authorships:** none known; studies co-authored by review authors are flagged and

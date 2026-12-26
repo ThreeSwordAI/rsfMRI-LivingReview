@@ -94,3 +94,43 @@ def test_judge_never_overrides_author(tmp_path):
     h.apply(corpus, ledger)
     r = read_jsonl(corpus)[0]
     assert r["phase"] == "included" and r["decisions"][-1]["reviewer"] == "author"
+
+
+def test_blind_labels_are_the_primary_analysis(tmp_path):
+    corpus, ledger = tmp_path / "corpus.jsonl", tmp_path / "labels.jsonl"
+    write_jsonl(corpus, [
+        {"id": i, "phase": "screened_in" if inc else "screened_out", "doi": f"10.9/{i}",
+         "decisions": _panel("title_abstract", inc, "2/2" if inc else "0/2", None if inc else "E3")}
+        for i, inc in (("a", True), ("b", False), ("c", True))
+    ] + [{"id": "seed", "doi": "10.1016/j.media.2021.102233", "phase": "screened_in",
+          "decisions": _panel("title_abstract", True, "2/2")}])
+    f = _export(tmp_path, [
+        # blind answer include, revised to exclude after seeing the panel
+        {"queue": "ta_sample", "record_id": "a", "include": False, "reason": "E4", "saw_panel": True,
+         "blind": {"include": True, "reason": None}, "at": "2026-12-27T10:00:00Z"},
+        # blind and never revised
+        {"queue": "ta_sample", "record_id": "b", "include": False, "reason": "E3", "saw_panel": False,
+         "blind": {"include": False, "reason": "E3"}, "at": "2026-12-27T10:01:00Z"},
+        # the author looked at the votes before deciding: no blind answer
+        {"queue": "ta_sample", "record_id": "c", "include": True, "saw_panel": True, "blind": None,
+         "at": "2026-12-27T10:02:00Z"},
+    ])
+    h.import_labels(f, ledger)
+    rep = h.validation_report(corpus, ledger)
+    blind, final = rep["primary_blind_labels"]["ta_sample"], rep["secondary_final_labels"]["ta_sample"]
+    assert blind["labelled"] == 2 and blind["panel_tp"] == 1 and blind["panel_tn"] == 1  # c is left out
+    assert blind["sensitivity"] == 1.0 and blind["sensitivity_ci95"][1] == 1.0
+    assert final["labelled"] == 3 and final["panel_fp"] == 1 and final["seen_panel_before_deciding"] == 1
+    assert rep["seed_set_title_abstract"]["seeds_in_corpus"] == 1
+    assert rep["seed_set_title_abstract"]["sensitivity"] == 1.0
+
+
+def test_blind_queue_does_not_show_the_panel_decision(tmp_path, monkeypatch):
+    corpus = tmp_path / "corpus.jsonl"
+    write_jsonl(corpus, [{"id": "a", "title": "T", "phase": "screened_out",
+                          "decisions": _panel("title_abstract", False, "0/2", "E2")}])
+    monkeypatch.setattr(h, "TA_SAMPLE", tmp_path / "ta_sample.txt")
+    out = tmp_path / "human_check.json"
+    h.build_queue(corpus, out)
+    item = json.loads(out.read_text(encoding="utf-8"))["queues"]["ta_sample"][0]
+    assert item["phase"] is None and item["panel"]["include"] is False  # votes are shown only after deciding

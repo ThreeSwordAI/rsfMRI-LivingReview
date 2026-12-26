@@ -399,20 +399,20 @@ def human_import(
     corpus: Path = typer.Option(CORPUS),
 ) -> None:
     """Append the author's labels to data/human_check/labels.jsonl and apply them to the corpus."""
-    from .human import apply, import_labels, report
+    from .human import apply, import_labels, validation_report
 
     for f in files:
         rprint(f"{f.name}: {import_labels(f)}")
     rprint(apply(corpus))
-    rprint(report(corpus))
+    rprint(validation_report(corpus))
 
 
 @app.command("human-report")
 def human_report(corpus: Path = typer.Option(CORPUS)) -> None:
-    """Panel sensitivity, specificity and kappa against the author's labels."""
-    from .human import report
+    """Panel sensitivity and specificity (Wilson 95 % CIs): blind labels first, then final labels and seeds."""
+    from .human import validation_report
 
-    rprint(report(corpus))
+    rprint(validation_report(corpus))
 
 
 @app.command()
