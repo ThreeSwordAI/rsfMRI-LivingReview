@@ -7,7 +7,7 @@ title: "rs-fMRI and deep learning: a living review"
 <p class="home-lead">A living systematic review (PRISMA 2020) of deep learning and foundation models for
 prediction from resting-state fMRI, including the reliability of their attributions and how studies
 handle the non-neural parts of the BOLD signal.{% if counts %} <strong>{{ counts.included_studies }}</strong>
-included studies, snapshot {{ counts.snapshot_date }}.{% else %} The protocol is in preparation.{% endif %}</p>
+included studies, snapshot {{ counts.snapshot_date }}.{% else %} Protocol registered on OSF (<a href="https://doi.org/10.17605/OSF.IO/KS46R">doi:10.17605/OSF.IO/KS46R</a>); screening in progress.{% endif %}</p>
 
 {% if counts %}{% include taxonomy.html %}{% endif %}
 

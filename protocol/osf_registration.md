@@ -1,8 +1,8 @@
 # OSF registration — answers per field (Generalized Systematic Review Registration)
 
-Fields are in the order of the OSF form. Paste each answer into the field of the same name;
-none of the form's items is mandatory, but every one is answered here. After registering, add
-the DOI to `PROTOCOL.md` §14 (amendment log) and the Methods page.
+**Registered on 26 December 2026: doi:10.17605/OSF.IO/KS46R (https://osf.io/ks46r), public.**
+This file holds the answers as submitted, field by field in the order of the OSF form; the
+registration is recorded in `PROTOCOL.md` (status line, §14, amendments A1 and A2).
 
 Timing: the protocol, prompts, panel models and search strategy were frozen and tagged
 `protocol-v1` (GitHub commit `9008db6`, 26 December 2026, 10:17:08 UTC) before the first
@@ -21,8 +21,11 @@ sex, treatment response) from resting-state functional MRI in humans. Besides an
 review assesses validation design and data leakage, the reliability of feature attributions
 ("biomarkers"), and how studies handle the non-neural components of the BOLD signal (physiology,
 head motion, global signal, arousal, TR and frequency band, tractography-derived inputs).
-Screening and extraction use a panel of three large language models under human validation;
-the protocol, search strings, decisions and data are public at
+Expected outputs: an evidence map of architectures, foundation models, tasks and datasets; the
+proportion of studies meeting each validation, attribution and BOLD-validity criterion, with 95 %
+confidence intervals; risk-of-bias ratings; and dated snapshots with a PRISMA 2020 flow, updated
+monthly. Screening and extraction use a panel of three large language models under human
+validation; the protocol, search strings, decisions and data are public at
 https://github.com/ThreeSwordAI/rsfMRI-LivingReview (frozen version: tag `protocol-v1`).
 
 **Contributors (in this order):** Mahfuzur Rahman Chowdhury (Pattern Recognition Lab, FAU),
@@ -31,19 +34,12 @@ Siming Bayer (Siemens Healthineers), Andreas Maier (Pattern Recognition Lab, FAU
 
 **License:** CC-By Attribution 4.0 International.
 
-**Subjects:** Medicine and Health Sciences > Neuroscience; Engineering > Biomedical Engineering
-and Bioengineering; Physical Sciences and Mathematics > Computer Sciences > Artificial
-Intelligence and Robotics.
+**Subjects:** Medicine and Health Sciences > Medical Sciences > Neurosciences; Engineering >
+Biomedical Engineering and Bioengineering; Physical Sciences and Mathematics > Computer Sciences >
+Artificial Intelligence and Robotics.
 
 **Tags:** systematic review; living review; resting-state fMRI; deep learning; foundation models;
 PRISMA 2020; large language models.
-
-**Tasks and roles:** M. R. Chowdhury: protocol, search, adaptation of the pipeline, validation
-labels, resolution of conflicts, synthesis and writing. A. Maier: supervision; author of the
-`amlr` pipeline. S. Bayer and S. Bhat: scope decisions, review of the protocol and the
-manuscript. A second human rater (a co-author or a trained colleague) labels 50 validation
-records. The LLM panel produces screening votes, extractions and evidence quotes under human
-validation.
 
 ## Review methods
 
@@ -128,7 +124,7 @@ prediction; E4 no individual-level prediction evaluated on held-out data; E5 not
 **Query strings:** `(rs-fMRI OR (fMRI AND connectivity) OR resting-state datasets) AND (deep
 learning OR foundation models) OR model-name phrases`; concept blocks in
 `protocol/search_strategies/concepts.yml`; the exact string per source and run is in
-`protocol/search_strategies/<source>-<date>.txt`.
+`protocol/search_strategies/SOURCE-DATE.txt` (for example `pubmed-2026-12-25.txt`).
 
 **Search validation procedure:** Known-item recall on `protocol/search_strategies/seed_set.yml`
 (15/15 in pilot 2, and all 15 in the deduplicated corpus of the full search); PRESS 2015
@@ -224,8 +220,14 @@ remaining extractions.
 **Extractor instructions:** The frozen extraction prompt `protocol/extraction_prompt.md`, with
 controlled vocabularies and JSON output.
 
-**Extractor blinding:** Each model extracts from the full text in a fresh context, without the
-other models' answers.
+**Extractor masking:** Partial masking. The extractors are three large language models that
+receive only the frozen extraction prompt (`protocol/extraction_prompt.md`). The prompt names the
+review topic and defines each field with controlled vocabularies, including the rule to keep "not
+reported" apart from "no", but it does not state the research questions, any expected results, or
+how the extracted fields will be synthesised; no hypotheses are pre-specified. Each model extracts
+from the full text in a fresh context, without the other models' answers or the screening votes.
+The author, who resolves remaining conflicts from verbatim quotes checked against the text, knows
+the research questions and is not masked.
 
 **Extraction reliability:** Two models extract independently; coded fields are compared exactly,
 list fields as sets (label-wise majority), counts within 10 % and sizes within 25 %.
@@ -290,7 +292,7 @@ without studies rated high risk in D1.
 pooling; evidence maps and proportions answer the descriptive questions.
 
 **Synthesis data management and sharing:** Each update produces a dated snapshot
-(`data/snapshots/<date>/`), an updated PRISMA flow and a change-log entry on the website; all are
+(`data/snapshots/DATE/`), an updated PRISMA flow and a change-log entry on the website; all are
 public.
 
 **Miscellaneous synthesis details:** Living updates: monthly searches, screening and extraction of

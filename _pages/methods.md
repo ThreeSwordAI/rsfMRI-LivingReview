@@ -4,9 +4,11 @@ title: "Methods"
 permalink: /methods/
 ---
 
-The protocol (a draft until it is frozen before screening), the eligibility criteria, and the per-database search
+The protocol (frozen before screening, tag `protocol-v1`), the eligibility criteria, and the per-database search
 strings live under [`protocol/`](https://github.com/ThreeSwordAI/rsfMRI-LivingReview/tree/main/protocol)
-in the repository. The protocol will be registered on OSF Registries before screening (DOI to follow).
+in the repository. The protocol is registered on OSF Registries: [doi:10.17605/OSF.IO/KS46R](https://doi.org/10.17605/OSF.IO/KS46R)
+(26 December 2026, after the panel's title/abstract screening; the protocol was frozen and tagged
+before the first screening vote, see the amendment log).
 
 ## Databases queried
 

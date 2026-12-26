@@ -7,7 +7,8 @@ Forked from [akmaier/ActiveMatterLivingReview](https://github.com/akmaier/Active
 the pipeline (`pipeline/`, the `amlr` package), the website and the manuscript template come from there.
 
 - Website: <https://threeswordai.github.io/rsfMRI-LivingReview/>
-- Status: setting up; the protocol is in preparation and will be registered on OSF before screening.
+- Protocol: frozen (tag `protocol-v1`) and registered on OSF: [doi:10.17605/OSF.IO/KS46R](https://doi.org/10.17605/OSF.IO/KS46R).
+- Status: title/abstract screening of 8,148 records done; validation and full texts in progress.
 
 The original instructions for running the pipeline follow.
 

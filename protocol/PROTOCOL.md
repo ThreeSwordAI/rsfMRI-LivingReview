@@ -1,6 +1,8 @@
 # Protocol: Deep learning and foundation models for rs-fMRI-based prediction, a living systematic review
 
-Status: **DRAFT, not frozen, not registered.** Two freezes (`amlr freeze`): (1) **pre-search**,
+Status: **Frozen 2026-12-25 (pre-search) and 2026-12-26 (pre-screening, tag `protocol-v1`); registered
+on OSF 2026-12-26, doi:10.17605/OSF.IO/KS46R (https://osf.io/ks46r), after the panel's title/abstract screening
+(amendment A1).** Planned at freezing: two freezes (`amlr freeze`): (1) **pre-search**,
 before the full search is run; (2) **pre-screening**, after calibration on the seed set (§6),
 followed by the tag `protocol-v1` and the OSF Registries submission, all before the first
 screening decision. Changes after the first freeze are new, dated entries in the amendment log;
@@ -328,7 +330,8 @@ their consistency, and the D1, D4 and D5 ratings.
 
 - Registration: OSF Registries (Generalized Systematic Review Registration), submitted
   prospectively, before the first screening decision; the DOI is added here and on the Methods
-  page.
+  page. Registered 2026-12-26: doi:10.17605/OSF.IO/KS46R (https://osf.io/ks46r), after the panel's
+  title/abstract screening (amendment A1).
 - Support and funding: none specific; language models are served by Blablador at the Jülich
   Supercomputing Centre and, for subscriber full texts, by the NHR@FAU LLM gateway.
 - Competing interests: declared by each author on the OSF registration form and in the paper.
@@ -345,3 +348,5 @@ their consistency, and the D1, D4 and D5 ratings.
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-26 | **A1.** The OSF registration (doi:10.17605/OSF.IO/KS46R) was submitted after the panel's title/abstract screening of all 8,148 records, not before the first screening decision as planned (status line, §14). Methods are unchanged: protocol, prompts, panel models and search were frozen and tagged `protocol-v1` (commit `9008db6`, 10:17:08 UTC) before the first screening vote (10:17:41 UTC), and the registration states this. | The registration had not been submitted when the screening run was started (no OSF account yet). It was submitted the same day, before the author's validation, full-text retrieval and extraction. |
+| 2026-12-26 | **A2.** NHR@FAU models for subscriber-only full texts (§6, "closest model available there"): R1 `gpt-oss-120b`, R2 `Qwen/Qwen3.6-35B-A3B-FP8`, R3 `deepseek-ai/DeepSeek-V4-Flash-0731`; judge (conflicts only) `RedHatAI/gemma-4-31B-it-FP8-block`. Named before their first vote. | Gateway access granted on 2026-12-26; models taken from the gateway's model list that day: the same model (R1) or the same family (R2 Qwen, R3 DeepSeek) as the Blablador panel. Kimi is not offered there, so the judge is a fourth family (Google Gemma). |
