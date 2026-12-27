@@ -13,8 +13,10 @@ import hashlib
 import json
 import re
 import time
+import urllib.parse
 from collections import Counter
 from datetime import datetime, timezone
+from html import unescape
 from pathlib import Path
 from typing import Iterator
 
@@ -52,10 +54,12 @@ class Browser:
         return self
 
     def __exit__(self, *exc) -> None:
-        if self._ctx:
-            self._ctx.close()
-        if self._pw:
-            self._pw.stop()
+        for close in (self._ctx and self._ctx.close, self._pw and self._pw.stop):
+            try:
+                if close:
+                    close()
+            except Exception:  # the window was closed by hand, or Ctrl+C already ended the driver
+                pass
 
     def _space(self, host: str) -> None:
         wait = self._last.get(host, 0) + SPACING_S.get(host, DEFAULT_SPACING_S) - time.monotonic()
@@ -157,7 +161,19 @@ def pdf_url(host: str, record: dict, final_url: str, html: str) -> str | None:
     if host == "iopscience.iop.org" and doi:
         return f"https://iopscience.iop.org/article/{doi}/pdf"
     m = _META.search(html)
-    return (m.group(1) or m.group(2)) if m else None
+    if not m:
+        return None
+    # The page's HTML escapes "&" as "&amp;" (ScienceDirect, SSRN), and some links are relative.
+    url = urllib.parse.urljoin(final_url, unescape(m.group(1) or m.group(2)))
+    return url if urllib.parse.urlparse(url).scheme in ("http", "https") else None
+
+
+def _window_closed(e: Exception) -> bool:
+    return type(e).__name__ == "TargetClosedError" or "has been closed" in str(e)
+
+
+_SHOWN = {"challenged": "bot check not solved; this host waits for the next run",
+          "error": "page error; tried again next run", "not_retrieved": "no PDF"}
 
 
 def candidates(corpus: Path, publisher: str | None = None, exclude: str | None = None,
@@ -190,41 +206,57 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
     stats: Counter[str] = Counter()
     per_host: Counter[str] = Counter()
     blocked: set[str] = set()
-    with Browser(headless=headless) as br, LEDGER.open("a", encoding="utf-8") as fh:
-        for r in todo:
-            host, entry = plan(r)
-            if host in blocked or per_host[host] >= CAP_PER_HOST:
-                stats["deferred"] += 1
-                continue
-            per_host[host] += 1
-            prior = latest.get(r["id"], {})
-            row = {"record_id": r["id"], "doi": r.get("doi"), "tier": 3, "route": None,
-                   "tried": sorted(set(prior.get("tried", [])) | {ROUTE}),
-                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "status": "not_retrieved"}
-            try:
-                br._space(host)
-                final, html = br.open(entry, wait_for_human_s)
-                url = pdf_url(host, r, final, html)
-                data = br.pdf(url, referer=final) if url else None
-                if data and pdf_pages(data) > 1:
-                    PDF_DIR.mkdir(parents=True, exist_ok=True)
-                    path = PDF_DIR / f"{slug(r)}.pdf"
-                    path.write_bytes(data)
-                    text = extract_text(path, r)
-                    row |= {"status": "retrieved", "route": f"{ROUTE}:{host}", "pdf": str(path.relative_to(REPO_ROOT)),
-                            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
-                            "text": str(text.relative_to(REPO_ROOT)) if text else None}
-            except Challenged as e:
-                blocked.add(host)
-                row["tried"].remove(ROUTE)  # not a real attempt: retry once the challenge is resolved
-                row["inconclusive"] = [ROUTE]
-                row["challenge"] = str(e)
-            except Exception as e:  # page timeouts, navigation errors: this record only, not the run
-                row["tried"].remove(ROUTE)
-                row["inconclusive"] = [ROUTE]
-                row["error"] = f"{type(e).__name__}: {e}"[:300]
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-            fh.flush()
-            stats[row["route"] or ("challenged" if "challenge" in row else "not_retrieved")] += 1
-    apply(corpus)
-    return {"attempted": len(todo), "by_outcome": dict(stats), "challenged_hosts": sorted(blocked)}
+    stopped = None
+    try:
+        with Browser(headless=headless) as br, LEDGER.open("a", encoding="utf-8") as fh:
+            for i, r in enumerate(todo, 1):
+                host, entry = plan(r)
+                if host in blocked or per_host[host] >= CAP_PER_HOST:
+                    stats["deferred"] += 1
+                    continue
+                per_host[host] += 1
+                prior = latest.get(r["id"], {})
+                row = {"record_id": r["id"], "doi": r.get("doi"), "tier": 3, "route": None,
+                       "tried": sorted(set(prior.get("tried", [])) | {ROUTE}),
+                       "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "status": "not_retrieved"}
+                try:
+                    br._space(host)
+                    final, html = br.open(entry, wait_for_human_s)
+                    url = pdf_url(host, r, final, html)
+                    data = br.pdf(url, referer=final) if url else None
+                    if data and pdf_pages(data) > 1:
+                        PDF_DIR.mkdir(parents=True, exist_ok=True)
+                        path = PDF_DIR / f"{slug(r)}.pdf"
+                        path.write_bytes(data)
+                        text = extract_text(path, r)
+                        row |= {"status": "retrieved", "route": f"{ROUTE}:{host}", "pdf": str(path.relative_to(REPO_ROOT)),
+                                "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                                "text": str(text.relative_to(REPO_ROOT)) if text else None}
+                except Challenged as e:
+                    blocked.add(host)
+                    row["tried"].remove(ROUTE)  # not a real attempt: retry once the challenge is resolved
+                    row["inconclusive"] = [ROUTE]
+                    row["challenge"] = str(e)
+                except Exception as e:  # page timeouts, navigation errors: this record only, not the run
+                    if _window_closed(e):
+                        stopped = "the Chrome window was closed"
+                        break  # this record was not really tried; the next run takes it again
+                    row["tried"].remove(ROUTE)
+                    row["inconclusive"] = [ROUTE]
+                    row["error"] = f"{type(e).__name__}: {e}"[:300]
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+                fh.flush()
+                outcome = "challenged" if "challenge" in row else "error" if "error" in row else row["route"] or "not_retrieved"
+                stats[outcome] += 1
+                print(f"{i}/{len(todo)}  {host}  {'retrieved' if row['route'] else _SHOWN[outcome]}", flush=True)
+    except KeyboardInterrupt:
+        stopped = "Ctrl+C"
+    finally:
+        apply(corpus)
+    out = {"attempted": sum(stats.values()) - stats["deferred"], "by_outcome": dict(stats),
+           "challenged_hosts": sorted(blocked)}
+    if stats["deferred"]:
+        out["next_run"] = f"{stats['deferred']} records wait for the next run (at most {CAP_PER_HOST} per host per run)"
+    if stopped:
+        out["stopped"] = f"{stopped}; every record finished before that is saved"
+    return out

@@ -57,6 +57,10 @@ amlr fulltext-browser --only <record_id> ...    # retry named records
   into `data/fulltext_text/`.
 - Every attempt is a row in the full-text ledger, so the route, the file hash and the outcome
   of each record are on record.
+- *Progress and stopping*: one line per record (`12/631  10.1007  retrieved`). Ctrl+C or
+  closing the Chrome window ends the run; every record finished before that is kept, and the
+  next run picks up the rest. Records over the per-host cap are reported as waiting for the
+  next run.
 
 ## 2. Full text, tier 4: your own browser (`amlr fulltext-list`, `amlr fulltext-import`)
 
