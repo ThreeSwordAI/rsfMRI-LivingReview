@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 from amlr.fulltext import browser as b
 from amlr.fulltext.browser import CHALLENGE, pdf_url, plan
@@ -298,3 +299,45 @@ def test_a_503_on_the_pdf_link_is_not_a_missing_pdf():
         pass
     else:
         raise AssertionError("expected Unavailable")
+
+
+class _BrokenDownload:
+    def path(self):
+        raise RuntimeError("download failed")
+
+
+class _DroppedPage(_Page):
+    def goto(self, url, **kw):
+        for h in self._handlers:
+            h(_BrokenDownload())
+        raise RuntimeError("Page.goto: Download is starting")
+
+
+class _Request:
+    def __init__(self, exc=None, status=403):
+        self._exc, self._status = exc, status
+
+    def get(self, url, **kw):
+        if self._exc:
+            raise self._exc
+        return SimpleNamespace(ok=False, status=self._status, headers={"content-type": "text/html"}, body=lambda: b"")
+
+
+def test_no_answer_from_either_attempt_is_retried_later_not_a_missing_pdf():
+    br = b.Browser()
+    br._ctx = _Ctx(_DroppedPage())
+    br._ctx.request = _Request(exc=TimeoutError("30 s"))
+    try:
+        br.pdf("https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=1")
+    except RuntimeError as e:
+        assert str(e) == "PDF link: RuntimeError (download failed); direct request TimeoutError"
+    else:
+        raise AssertionError("expected RuntimeError")
+
+
+def test_a_real_answer_from_the_direct_request_is_a_missing_pdf():
+    br = b.Browser()
+    br._ctx = _Ctx(_DroppedPage())
+    br._ctx.request = _Request(status=403)
+    assert br.pdf("https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?tp=&arnumber=1") is None
+    assert br.note == "PDF link: RuntimeError (download failed); direct request 403 text/html"

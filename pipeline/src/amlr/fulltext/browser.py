@@ -85,6 +85,7 @@ class Browser:
         self._last: dict[str, float] = {}
         self.note: str | None = None  # why the last PDF did not come, for the ledger and the screen
         self.page_text = ""  # opening words of the last page that had no PDF link
+        self.no_answer = False  # the last PDF link gave no answer at all (timeout, dropped download)
 
     def __enter__(self) -> "Browser":
         from playwright.sync_api import sync_playwright
@@ -186,10 +187,11 @@ class Browser:
     def pdf(self, url: str, referer: str = "") -> bytes | None:
         """Open the PDF link as a person would, saving the download; else ask for it directly."""
 
-        self.note = None
+        self.note, self.no_answer = None, False
         data = self._download(url, referer)
         if data:
             return data
+        download_unanswered = self.no_answer
         headers = {"Accept": "application/pdf"} | ({"Referer": referer} if referer else {})
         try:
             resp = self._ctx.request.get(url, headers=headers, timeout=30_000)
@@ -197,29 +199,40 @@ class Browser:
             if is_pdf(body):
                 self.note = None
                 return body
-            self.note = f"{self.note}; direct request {resp.status} {_ctype(resp)}"
+            self._add_note(f"direct request {resp.status} {_ctype(resp)}")
         except Exception as e:
-            self.note = f"{self.note}; direct request {type(e).__name__}"
+            self._add_note(f"direct request {type(e).__name__}")
+            if download_unanswered:
+                # Neither attempt got an answer (a timeout, a dropped download): not a missing PDF.
+                raise RuntimeError(self.note) from None
         return None
+
+    def _add_note(self, text: str) -> None:
+        self.note = f"{self.note}; {text}" if self.note else text
 
     def _download(self, url: str, referer: str = "") -> bytes | None:
         page = self._ctx.new_page()
         got: list = []
         page.on("download", lambda d: got.append(d))
         try:
-            resp = None
+            resp, nav_error = None, None
             try:
                 resp = page.goto(url, timeout=60_000, referer=referer or None)
                 wait = 5.0  # a page, not a file: give a script-started download a moment
             except Exception as e:
                 if "closed" in str(e):
                     raise
+                if "Download is starting" not in str(e):
+                    nav_error = type(e).__name__  # a timeout or network error, not a download
                 wait = 20.0  # "Download is starting" aborts the navigation
             deadline = time.monotonic() + wait
             while not got and time.monotonic() < deadline:
                 page.wait_for_timeout(250)
             if not got and _down(_status(resp)):
                 raise Unavailable(f"PDF link gave HTTP {_status(resp)} at {urllib.parse.urlparse(page.url).netloc}")
+            if not got and resp is None and nav_error:
+                self.note, self.no_answer = f"PDF link: {nav_error}", True
+                return None
             if not got:
                 self.note = "PDF link: no download"
                 if resp is not None:
@@ -241,6 +254,7 @@ class Browser:
         except Exception as e:
             if "has been closed" in str(e) and not self.alive():
                 raise
+            self.note, self.no_answer = f"PDF link: {type(e).__name__} ({str(e)[:60]})", True  # e.g. a dropped download
             return None
         finally:
             try:
