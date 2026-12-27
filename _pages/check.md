@@ -19,6 +19,12 @@ JSON file, and `amlr human-import <file>` writes them into the review.
 - **Seed papers:** the 15 known eligible papers of the seed set; the panel included all of them
   at calibration.
 
+**Second rater:** open this page as `/check/?rater=<your-name>` (letters, digits or hyphens). It
+shows only your 50 records, a fixed random part of the title/abstract sample, and never the
+panel's votes or the author's labels. Export when you are done and send the file to the author;
+`amlr human-import` keeps it apart from the author's labels and reports the human–human
+Cohen's κ (protocol §6).
+
 Keys: <kbd>I</kbd> include · <kbd>1</kbd>–<kbd>5</kbd> exclude with E1–E5 · <kbd>U</kbd> unsure ·
 <kbd>←</kbd>/<kbd>→</kbd> previous/next · <kbd>N</kbd> next open item · <kbd>V</kbd> show the
 panel votes.

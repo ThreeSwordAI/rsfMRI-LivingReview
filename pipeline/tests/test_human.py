@@ -30,7 +30,7 @@ def test_import_apply_and_report(tmp_path, monkeypatch):
         {"queue": "extraction", "record_id": "c", "field": "propulsion", "value": "wheels",
          "chosen_from": "R3", "at": "2026-10-14T10:02:00Z"},
     ])
-    assert h.import_labels(f, ledger) == {"new_labels": 3, "in_file": 3}
+    assert h.import_labels(f, ledger) == {"reviewer": "author", "ledger": "labels.jsonl", "new_labels": 3, "in_file": 3}
     assert h.import_labels(f, ledger)["new_labels"] == 0  # re-importing the same export adds nothing
     counts = h.apply(corpus, ledger)
     assert counts["sent_to_full_text"] == 1 and counts["overridden_to_excluded_eligibility"] == 1
@@ -130,7 +130,53 @@ def test_blind_queue_does_not_show_the_panel_decision(tmp_path, monkeypatch):
     write_jsonl(corpus, [{"id": "a", "title": "T", "phase": "screened_out",
                           "decisions": _panel("title_abstract", False, "0/2", "E2")}])
     monkeypatch.setattr(h, "TA_SAMPLE", tmp_path / "ta_sample.txt")
+    monkeypatch.setattr(h, "TA_SECOND", tmp_path / "ta_second_sample.txt")
     out = tmp_path / "human_check.json"
     h.build_queue(corpus, out)
     item = json.loads(out.read_text(encoding="utf-8"))["queues"]["ta_sample"][0]
     assert item["phase"] is None and item["panel"]["include"] is False  # votes are shown only after deciding
+
+
+def test_second_rater_gets_a_fixed_random_50_of_the_sample(tmp_path, monkeypatch):
+    monkeypatch.setattr(h, "TA_SECOND", tmp_path / "ta_second_sample.txt")
+    ids = [f"r{i}" for i in range(200)]
+    first = h.ta_second_sample(ids)
+    assert len(set(first)) == 50 and set(first) <= set(ids)
+    assert h.ta_second_sample(list(reversed(ids))) == first  # frozen once drawn
+
+
+def test_queue_marks_the_second_raters_records(tmp_path, monkeypatch):
+    corpus = tmp_path / "corpus.jsonl"
+    write_jsonl(corpus, [{"id": f"r{i}", "title": "T", "phase": "screened_out",
+                          "decisions": _panel("title_abstract", False, "0/2", "E2")} for i in range(60)])
+    monkeypatch.setattr(h, "TA_SAMPLE", tmp_path / "ta_sample.txt")
+    monkeypatch.setattr(h, "TA_SECOND", tmp_path / "ta_second_sample.txt")
+    out = tmp_path / "human_check.json"
+    h.build_queue(corpus, out)
+    items = json.loads(out.read_text(encoding="utf-8"))["queues"]["ta_sample"]
+    assert len(items) == 60 and sum(it["second"] for it in items) == 50
+
+
+def test_second_rater_labels_stay_apart_and_give_a_kappa(tmp_path):
+    corpus, ledger = tmp_path / "corpus.jsonl", tmp_path / "labels.jsonl"
+    panel = [("a", True), ("b", True), ("c", False), ("d", False)]
+    write_jsonl(corpus, [{"id": i, "phase": "screened_in" if inc else "screened_out",
+                          "decisions": _panel("title_abstract", inc, "2/2" if inc else "0/2", None if inc else "E2")}
+                         for i, inc in panel])
+
+    def rows(answers, hour):
+        return [{"queue": "ta_sample", "record_id": i, "include": v, "saw_panel": False,
+                 "blind": {"include": v, "reason": None if v else "E2"}, "at": f"2026-12-28T{hour}:0{n}:00Z"}
+                for n, (i, v) in enumerate(answers)]
+
+    h.import_labels(_export(tmp_path, rows([("a", True), ("b", True), ("c", False), ("d", True)], 10)), ledger)
+    f2 = tmp_path / "human-check-second-sb-1.json"
+    f2.write_text(json.dumps({"format": h.FORMAT, "queue_sha256": "x", "reviewer": "second:sb",
+                              "labels": rows([("a", True), ("b", False), ("c", False), ("d", True)], 11)}))
+    res = h.import_labels(f2, ledger)
+    assert res["ledger"] == "labels_second.jsonl" and res["new_labels"] == 4
+    assert len(read_jsonl(ledger)) == 4  # the author's ledger is untouched
+    rep = h.validation_report(corpus, ledger)["second_rater"]["sb"]
+    # author vs second rater: 3 of 4 agree; include rates 3/4 and 2/4, so p_e = 0.5 and kappa = 0.5
+    assert rep["author_vs_second_rater"]["pairs"] == 4 and rep["author_vs_second_rater"]["cohen_kappa"] == 0.5
+    assert rep["panel_vs_second_rater"]["cohen_kappa"] == 0.0 and rep["labelled"] == 4

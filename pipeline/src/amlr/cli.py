@@ -399,7 +399,8 @@ def human_import(
     files: list[Path] = typer.Argument(..., help="JSON exports from the /check/ page"),
     corpus: Path = typer.Option(CORPUS),
 ) -> None:
-    """Append the author's labels to data/human_check/labels.jsonl and apply them to the corpus."""
+    """Append labels from /check/ exports: the author's to data/human_check/labels.jsonl (applied to
+    the corpus), a second rater's (exported with ?rater=<name>) to labels_second.jsonl (never applied)."""
     from .human import apply, import_labels, validation_report
 
     for f in files:

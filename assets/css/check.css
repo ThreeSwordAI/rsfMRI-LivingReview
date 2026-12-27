@@ -143,3 +143,5 @@ body:has(#hc) .wrapper { max-width: 1080px; }
 .hc-ev-none { margin: 0.2rem 0; }
 .hc-evs { margin-top: 0.7rem; display: grid; gap: 0.6rem; }
 .hc-ev-by { border-left: 3px solid var(--hc-line); padding-left: 0.7rem; font-size: 0.9rem; }
+
+.hc-rater{border-left:3px solid #2a7;padding:8px 12px;margin:10px 0;background:rgba(34,170,119,.08);font-size:.95em}

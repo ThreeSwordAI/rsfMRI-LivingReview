@@ -37,6 +37,13 @@ SEEDS = REPO_ROOT / "protocol" / "search_strategies" / "seed_set.yml"
 FORMAT = "amlr-human-check/1"
 TA_SAMPLE_SIZE = 200
 TA_SALT = "amlr-ta-validation-v1:"
+# PROTOCOL §6: a second human rater labels a random 50 of the 200, blind to the panel and to the
+# author. The 50 are fixed in ta_second_sample.txt; their labels go to their own ledger and never
+# change a decision.
+TA_SECOND = DIR / "ta_second_sample.txt"
+TA_SECOND_SIZE = 50
+TA_SECOND_SALT = "amlr-ta-second-rater-v1:"
+SECOND_PREFIX = "second:"
 REVIEWER = "author"
 JUDGE = "judge:alias-kimi-k31-pro"  # LLM judge for audited conflict delegation (PROTOCOL §6)
 
@@ -186,6 +193,21 @@ def ta_sample(records: list[dict]) -> list[str]:
     return ids
 
 
+def ta_second_sample(ta_ids: list[str]) -> list[str]:
+    """The second rater's fixed random 50 of the title/abstract sample (frozen once drawn)."""
+
+    if TA_SECOND.exists():
+        return [x for x in TA_SECOND.read_text(encoding="utf-8").split() if x]
+    ids = sorted(ta_ids, key=lambda i: hashlib.sha256((TA_SECOND_SALT + i).encode()).hexdigest())[:TA_SECOND_SIZE]
+    TA_SECOND.parent.mkdir(parents=True, exist_ok=True)
+    TA_SECOND.write_text("\n".join(ids) + "\n", encoding="utf-8")
+    return ids
+
+
+def _second_ledger(ledger: Path) -> Path:
+    return ledger.with_name("labels_second.jsonl")
+
+
 def _is_split(r: dict) -> bool:
     v = _votes(r, Stage.full_text.value)
     return bool(v) and v["votes"] in ("1/3", "2/3")
@@ -230,11 +252,14 @@ def build_queue(corpus: Path, out: Path = QUEUE) -> dict:
             by_id.setdefault(alias, r)
 
     ta = []
-    for rid in ta_sample(records):
+    ta_ids = ta_sample(records)
+    second = set(ta_second_sample(ta_ids))
+    for rid in ta_ids:
         r = by_id.get(rid)
         if r is not None:
             # No phase: after screening it is the panel's decision, and this queue is labelled blind.
-            ta.append({**_item(r), "phase": None, "panel": _votes(r, Stage.title_abstract.value)})
+            ta.append({**_item(r), "phase": None, "panel": _votes(r, Stage.title_abstract.value),
+                       "second": rid in second or r["id"] in second})
 
     # Panel includes first: an error there changes the synthesis, an error in an exclude does not.
     splits = sorted((r for r in records if _is_split(r)),
@@ -299,20 +324,28 @@ def _key(row: dict) -> tuple:
 
 
 def import_labels(path: Path, ledger: Path = LABELS) -> dict:
+    """Append an export to the author's ledger, or a second rater's export to labels_second.jsonl."""
+
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("format") != FORMAT:
         raise ValueError(f"{path} is not a {FORMAT} export")
-    seen = {(*_key(r), r.get("at")) for r in read_jsonl(ledger)} if ledger.exists() else set()
+    reviewer = data.get("reviewer") or REVIEWER
+    second = reviewer.startswith(SECOND_PREFIX)
+    target = _second_ledger(ledger) if second else ledger
+    seen = {(*_key(r), r.get("at")) for r in read_jsonl(target)} if target.exists() else set()
     new = []
     for row in data.get("labels") or []:
         if row.get("queue") not in ("ta_sample", "ft_split", "extraction", "seeds") or not row.get("record_id"):
             continue
+        if second and row.get("queue") != "ta_sample":
+            continue
         if (*_key(row), row.get("at")) in seen:
             continue
         new.append({**row, "imported_from": Path(path).name, "queue_sha256": data.get("queue_sha256"),
-                    "reviewer": data.get("reviewer") or REVIEWER})
-    write_jsonl(ledger, new)
-    return {"new_labels": len(new), "in_file": len(data.get("labels") or [])}
+                    "reviewer": reviewer})
+    write_jsonl(target, new)
+    return {"reviewer": reviewer, "ledger": target.name, "new_labels": len(new),
+            "in_file": len(data.get("labels") or [])}
 
 
 def latest_labels(ledger: Path = LABELS) -> dict[tuple, dict]:
@@ -399,6 +432,53 @@ def wilson(k: int, n: int, z: float = 1.96) -> list[float] | None:
     return [round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)]
 
 
+def _kappa(pairs: list[tuple[bool, bool]]) -> dict:
+    n = len(pairs)
+    if not n:
+        return {"pairs": 0, "agreement": None, "cohen_kappa": None}
+    po = sum(a == b for a, b in pairs) / n
+    pa, pb = sum(a for a, _ in pairs) / n, sum(b for _, b in pairs) / n
+    pe = pa * pb + (1 - pa) * (1 - pb)
+    return {"pairs": n, "agreement": round(po, 4), "agreement_ci95": wilson(sum(a == b for a, b in pairs), n),
+            "cohen_kappa": round((po - pe) / (1 - pe), 4) if pe < 1 else None}
+
+
+def second_rater_report(corpus: Path, ledger: Path = LABELS) -> dict:
+    """PROTOCOL §6: human–human Cohen's κ on the second rater's random 50 (both raters' blind
+    answers, include vs exclude; "unsure" left out), next to panel–human κ on the same records."""
+
+    second = _second_ledger(ledger)
+    if not second.exists():
+        return {"labelled": 0}
+    by_id: dict[str, dict] = {}
+    for r in read_jsonl(corpus):
+        by_id[r["id"]] = r
+        for alias in r.get("previous_ids") or []:
+            by_id.setdefault(alias, r)
+    author = {}
+    for (q, rid, _), lab in latest_labels(ledger).items():
+        b = lab.get("blind") or {}
+        if q == "ta_sample" and rid in by_id and b.get("include") is not None:
+            author[by_id[rid]["id"]] = bool(b["include"])
+    raters: dict[str, dict[str, bool | None]] = {}
+    for row in read_jsonl(second):  # append-only: the last row per record wins
+        if row.get("queue") == "ta_sample" and row.get("record_id") in by_id:
+            b = row.get("blind") or row
+            raters.setdefault(row.get("reviewer") or "second", {})[by_id[row["record_id"]]["id"]] = b.get("include")
+    out = {}
+    for name, labels in raters.items():
+        labels = {k: bool(v) for k, v in labels.items() if v is not None}
+        panel = {k: bool(v["include"]) for k in labels if (v := _votes(by_id[k], Stage.title_abstract.value))}
+        both = [k for k in labels if k in author]
+        out[name.removeprefix(SECOND_PREFIX)] = {
+            "labelled": len(labels),
+            "author_vs_second_rater": _kappa([(author[k], labels[k]) for k in both]),
+            "panel_vs_author_same_records": _kappa([(panel[k], author[k]) for k in both if k in panel]),
+            "panel_vs_second_rater": _kappa([(panel[k], labels[k]) for k in labels if k in panel]),
+        }
+    return out
+
+
 def validation_report(corpus: Path, ledger: Path = LABELS) -> dict:
     """PROTOCOL §6: sensitivity and specificity from the blind labels (primary), from the labels
     as finally decided (secondary), and on the seed set, since few of 200 random records are
@@ -415,6 +495,7 @@ def validation_report(corpus: Path, ledger: Path = LABELS) -> dict:
         "seed_set_title_abstract": {"seeds_in_corpus": len(seeds), "panel_included": included,
                                     "sensitivity": included / len(voted) if voted else None,
                                     "sensitivity_ci95": wilson(included, len(voted))},
+        "second_rater": second_rater_report(corpus, ledger),
     }
 
 

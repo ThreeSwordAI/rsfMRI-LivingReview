@@ -6,9 +6,17 @@
 
   var root = document.getElementById("hc");
   if (!root) return;
-  var STORE = "amlr-human-check-v1";
+  // Second-rater mode (/check/?rater=<name>, PROTOCOL §6): only the rater's 50 records of the
+  // title/abstract sample, the panel's votes never shown, labels kept apart from the author's.
+  var RATER = (function () {
+    var m = /[?&]rater=([A-Za-z0-9-]{2,24})(?:&|$)/.exec(window.location.search);
+    return m ? m[1].toLowerCase() : null;
+  })();
+  var STORE = "amlr-human-check-v1" + (RATER ? ":rater:" + RATER : "");
 
-  var QUEUES = [
+  var QUEUES = RATER ? [
+    { id: "ta_sample", label: "Second-rater sample", blind: true, stage: "title/abstract" }
+  ] : [
     { id: "ta_sample", label: "Title/abstract sample", blind: true, stage: "title/abstract" },
     { id: "ft_split", label: "Full-text splits", blind: false, stage: "full text" },
     { id: "extraction", label: "Extraction conflicts", blind: false },
@@ -124,7 +132,8 @@
     return QUEUES.filter(function (q) { return q.id === state.tab; })[0] || QUEUES[0];
   }
   function items(qid) {
-    return (data && data.queues[qid]) || [];
+    var all = (data && data.queues[qid]) || [];
+    return RATER ? all.filter(function (it) { return it.second === true; }) : all;
   }
   function done(qid, it) {
     if (qid === "extraction") {
@@ -187,7 +196,11 @@
       queue: q.id, record_id: it.id, include: include, reason: include === false ? reason : null,
       saw_panel: !q.blind || !!state.peek[k] || !!prev, at: new Date().toISOString()
     };
-    if (q.blind) {
+    if (RATER) {
+      // The second rater never sees the panel, so every answer, revised or not, is blind.
+      label.saw_panel = false;
+      label.blind = { include: include, reason: label.reason };
+    } else if (q.blind) {
       // The first blind answer is kept when a decision is revised after the votes were revealed.
       label.blind = prev ? prev.blind || null : state.peek[k] ? null : { include: include, reason: label.reason };
     }
@@ -220,13 +233,13 @@
     });
     var payload = {
       format: data.format, queue_sha256: data.queue_sha256, queue_built_at: data.built_at,
-      exported_at: new Date().toISOString(), reviewer: "author", labels: labels
+      exported_at: new Date().toISOString(), reviewer: RATER ? "second:" + RATER : "author", labels: labels
     };
     var stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
     var blob = new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "human-check-" + stamp + ".json";
+    a.download = "human-check-" + (RATER ? "second-" + RATER + "-" : "") + stamp + ".json";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -342,7 +355,7 @@
   function screeningHtml(q, it) {
     var k = key(q.id, it.id);
     var l = state.labels[k];
-    var reveal = !q.blind || !!l || !!state.peek[k];
+    var reveal = !RATER && (!q.blind || !!l || !!state.peek[k]);
     var btns = '<button type="button" class="hc-btn ok' + (l && l.include === true ? " on" : "") +
       '" data-act="inc" title="Include (I)">Include <kbd>I</kbd></button>';
     CODES.forEach(function (c) {
@@ -370,6 +383,8 @@
       }
       out += panelHtml(it.panel, "Panel decision at " + stage);
       if (it.panel_ta) out += '<details class="hc-more"><summary>Title/abstract votes</summary>' + panelHtml(it.panel_ta, "Panel at title/abstract") + "</details>";
+    } else if (RATER) {
+      out += '<div class="hc-hidden">Second-rater mode: the panel\'s votes and the author\'s labels are not shown.</div>';
     } else {
       out += '<div class="hc-hidden">Panel votes are hidden until you decide, so this label stays independent. ' +
         '<button type="button" class="hc-link" data-act="peek">Show them now <kbd>V</kbd></button></div>';
@@ -443,7 +458,7 @@
     var exp = state.lastExport ? "Last export " + new Date(state.lastExport.at).toLocaleString() + " (" + esc(state.lastExport.file) + ")"
       : "Not exported yet";
     var filters = [["all", "All"], ["open", "Open"], ["done", "Done"]];
-    if (q.id !== "extraction") filters.push(["disagree", "Disagree with panel"]);
+    if (q.id !== "extraction" && !RATER) filters.push(["disagree", "Disagree with panel"]);
     if (!filters.some(function (f) { return f[0] === state.filter; })) state.filter = "all";
     var shown = all.filter(function (x) { return matches(q.id, x); }).length;
 
@@ -451,6 +466,10 @@
       '<div class="hc-tools"><button type="button" class="hc-btn primary' + (pending ? " attention" : "") + '" data-act="export">Export labels' +
       (pending ? " (" + pending + " new)" : "") + '</button><label class="hc-btn subtle hc-file">Import<input type="file" accept="application/json,.json" data-act="import"></label>' +
       '<button type="button" class="hc-link" data-act="reset">Clear all</button><span class="hc-muted hc-exp">' + exp + "</span></div></div>";
+    if (RATER) html += '<p class="hc-rater"><strong>Second rater: ' + esc(RATER) + '.</strong> ' + items("ta_sample").length +
+      " records from the title/abstract sample. Decide each one from its title and abstract against the criteria below; " +
+      "open the paper only when there is no abstract. The panel's votes and the author's labels are not shown. " +
+      "When you are done, click <strong>Export labels</strong> and send the downloaded file to the author.</p>";
     if (!storageOk) html += '<p class="hc-warn">This browser is not keeping data for this page (private window or blocked storage). Export before you close it.</p>';
     html += '<details class="hc-criteria"><summary>Eligibility criteria</summary><ul>' +
       INCLUSION.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul><p>Exclusion, in order of precedence:</p><ul>" +
@@ -544,7 +563,7 @@
     if (q.id === "extraction") return;
     if (k === "i" || k === "I") decide(it, true, null);
     else if (k === "u" || k === "U") decide(it, null, null);
-    else if (k === "v" || k === "V") { state.peek[key(q.id, it.id)] = true; save(); render(); }
+    else if ((k === "v" || k === "V") && !RATER) { state.peek[key(q.id, it.id)] = true; save(); render(); }
     else if (/^[1-6]$/.test(k)) decide(it, false, "E" + k);
   });
 
