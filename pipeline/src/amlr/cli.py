@@ -220,7 +220,7 @@ def fulltext_browser(
     publisher: str = typer.Option(None, help="Restrict to hosts containing this string, e.g. ieee"),
     exclude: str = typer.Option(None, help="Skip hosts containing this string, e.g. ieee"),
     wait_for_human: int = typer.Option(300, help="Seconds to wait at a bot check for the person at the screen (0: skip host)"),
-    only: list[str] = typer.Option([], "--only", help="Retry exactly these record ids"),
+    only: list[str] = typer.Option([], "--only", help="Retry exactly these records (record ids or DOIs)"),
     retry_failed: bool = typer.Option(False, "--retry-failed", help="Also retry records where an earlier browser run found no PDF"),
     dry_run: bool = typer.Option(False, "--dry-run"),
 ) -> None:

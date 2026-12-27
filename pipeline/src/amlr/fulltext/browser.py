@@ -66,6 +66,7 @@ class Browser:
         self.channel = channel
         self._pw = self._ctx = None
         self._last: dict[str, float] = {}
+        self.note: str | None = None  # why the last PDF did not come, for the ledger and the screen
 
     def __enter__(self) -> "Browser":
         from playwright.sync_api import sync_playwright
@@ -149,24 +150,30 @@ class Browser:
     def pdf(self, url: str, referer: str = "") -> bytes | None:
         """Open the PDF link as a person would, saving the download; else ask for it directly."""
 
+        self.note = None
         data = self._download(url, referer)
         if data:
             return data
         headers = {"Accept": "application/pdf"} | ({"Referer": referer} if referer else {})
         try:
-            resp = self._ctx.request.get(url, headers=headers, timeout=90_000)
+            resp = self._ctx.request.get(url, headers=headers, timeout=30_000)
             body = resp.body() if resp.ok else b""
-            return body if is_pdf(body) else None
-        except Exception:
-            return None
+            if is_pdf(body):
+                self.note = None
+                return body
+            self.note = f"{self.note}; direct request {resp.status} {_ctype(resp)}"
+        except Exception as e:
+            self.note = f"{self.note}; direct request {type(e).__name__}"
+        return None
 
     def _download(self, url: str, referer: str = "") -> bytes | None:
         page = self._ctx.new_page()
         got: list = []
         page.on("download", lambda d: got.append(d))
         try:
+            resp = None
             try:
-                page.goto(url, timeout=60_000, referer=referer or None)
+                resp = page.goto(url, timeout=60_000, referer=referer or None)
                 wait = 5.0  # a page, not a file: give a script-started download a moment
             except Exception as e:
                 if "closed" in str(e):
@@ -176,9 +183,21 @@ class Browser:
             while not got and time.monotonic() < deadline:
                 page.wait_for_timeout(250)
             if not got:
+                self.note = "PDF link: no download"
+                if resp is not None:
+                    try:
+                        title = page.title()[:50]
+                    except Exception:
+                        title = ""
+                    shown = " (shown in the viewer, not saved)" if _ctype(resp) == "application/pdf" else ""
+                    self.note = (f"PDF link gave {resp.status} {_ctype(resp)} at {urllib.parse.urlparse(page.url).netloc}"
+                                 + (f' "{title}"' if title else "") + shown)
                 return None
             data = Path(got[0].path()).read_bytes()
-            return data if is_pdf(data) else None
+            if not is_pdf(data):
+                self.note = f"download was not a PDF ({len(data)} bytes)"
+                return None
+            return data
         except Exception as e:
             if "has been closed" in str(e) and not self.alive():
                 raise
@@ -224,7 +243,26 @@ def pdf_url(host: str, record: dict, final_url: str, html: str) -> str | None:
         return None
     # The page's HTML escapes "&" as "&amp;" (ScienceDirect, SSRN), and some links are relative.
     url = urllib.parse.urljoin(final_url, unescape(m.group(1) or m.group(2)))
-    return url if urllib.parse.urlparse(url).scheme in ("http", "https") else None
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https"):
+        return None
+    if u.netloc.endswith("onlinelibrary.wiley.com") and re.match(r"/doi/e?pdf/", u.path):
+        # Wiley's /doi/pdf/ is a reader page; /doi/pdfdirect/ is the file (Hindawi and IET live there too).
+        url = urllib.parse.urlunparse(u._replace(path=re.sub(r"^/doi/e?pdf/", "/doi/pdfdirect/", u.path),
+                                                 query="download=true"))
+    return url
+
+
+def _ctype(resp) -> str:
+    try:
+        return (resp.headers.get("content-type") or "?").split(";")[0].strip()
+    except Exception:
+        return "?"
+
+
+def _title(html: str) -> str:
+    m = re.search(r"<title[^>]*>([^<]*)</title>", html, re.I)
+    return unescape(m.group(1)).strip()[:50] if m else ""
 
 
 def _window_closed(e: Exception) -> bool:
@@ -238,11 +276,12 @@ _SHOWN = {"challenged": "bot check not solved; this host waits for the next run"
 def candidates(corpus: Path, publisher: str | None = None, exclude: str | None = None,
                only: list[str] | None = None, retry_failed: bool = False) -> list[dict]:
     latest = {r["record_id"]: r for r in read_jsonl(LEDGER)}
+    wanted = {o.strip().lower() for o in only} if only is not None else None
     out = []
     for r in read_jsonl(corpus):
         a = latest.get(r["id"])
-        if only is not None:  # explicit retry of named records, even if the browser route was tried
-            if r["id"] not in only:
+        if wanted is not None:  # explicit retry of named records (ids or DOIs), even if the browser route was tried
+            if r["id"].lower() not in wanted and (r.get("doi") or "").lower() not in wanted:
                 continue
         elif r.get("phase") != PrismaPhase.fulltext_sought.value or (a and a["status"] == "retrieved"):
             continue
@@ -284,6 +323,11 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                     final, html = br.open(entry, wait_for_human_s)
                     url = pdf_url(host, r, final, html)
                     data = br.pdf(url, referer=final) if url else None
+                    if not data:
+                        row["note"] = br.note if url else \
+                            f'no PDF link on the page at {urllib.parse.urlparse(final).netloc} "{_title(html)}"'
+                    elif pdf_pages(data) <= 1:
+                        row["note"] = "a one-page file (cover sheet or preview), not kept"
                     if data and pdf_pages(data) > 1:
                         PDF_DIR.mkdir(parents=True, exist_ok=True)
                         path = PDF_DIR / f"{slug(r)}.pdf"
@@ -308,7 +352,10 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                 fh.flush()
                 outcome = "challenged" if "challenge" in row else "error" if "error" in row else row["route"] or "not_retrieved"
                 stats[outcome] += 1
-                print(f"{i}/{len(todo)}  {host}  {'retrieved' if row['route'] else _SHOWN[outcome]}", flush=True)
+                shown = "retrieved" if row["route"] else _SHOWN[outcome]
+                if outcome == "not_retrieved" and row.get("note"):
+                    shown += f": {row['note']}"
+                print(f"{i}/{len(todo)}  {host}  {shown}", flush=True)
     except KeyboardInterrupt:
         stopped = "Ctrl+C"
     finally:

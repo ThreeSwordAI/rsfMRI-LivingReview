@@ -83,9 +83,10 @@ def _setup(tmp_path, monkeypatch, fail_on, exc, window_open=True):
 def test_ctrl_c_keeps_finished_records_and_updates_the_corpus(tmp_path, monkeypatch, capsys):
     corpus, ledger, applied = _setup(tmp_path, monkeypatch, "/b", KeyboardInterrupt())
     out = b.run(corpus)
-    assert [r["record_id"] for r in read_jsonl(ledger)] == ["a"]
+    rows = read_jsonl(ledger)
+    assert [r["record_id"] for r in rows] == ["a"] and rows[0]["note"].startswith("no PDF link on the page")
     assert applied == [corpus] and out["stopped"].startswith("Ctrl+C")
-    assert "1/3  10.5555  no PDF" in capsys.readouterr().out
+    assert "1/3  10.5555  no PDF: no PDF link on the page" in capsys.readouterr().out
 
 
 def test_closing_the_window_ends_the_run_without_marking_records(tmp_path, monkeypatch):
@@ -137,6 +138,11 @@ def test_retry_failed_brings_back_records_the_browser_found_no_pdf_for(tmp_path,
     assert [r["id"] for r in b.candidates(corpus, retry_failed=True)] == ["a", "b"]
 
 
+class _Response:
+    def __init__(self, status, ctype):
+        self.status, self.headers = status, {"content-type": ctype}
+
+
 class _Download:
     def __init__(self, path):
         self._path = path
@@ -161,6 +167,7 @@ class _Page:
             for h in self._handlers:
                 h(_Download(self._download))
             raise RuntimeError("Page.goto: Download is starting")
+        return _Response(403, "text/html; charset=utf-8")
 
     def wait_for_timeout(self, ms):
         self._waits += 1
@@ -215,3 +222,28 @@ def test_closing_a_bot_check_tab_skips_the_publisher(capsys):
     else:
         raise AssertionError("expected Challenged")
     assert "close that tab to skip" in capsys.readouterr().out
+
+
+def test_a_refused_pdf_link_is_explained(tmp_path):
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(title="Access Denied"))
+    br._ctx.request = None  # the direct request then fails too
+    assert br.pdf("https://link.springer.com/content/pdf/10.1007/x.pdf") is None
+    assert br.note.startswith('PDF link gave 403 text/html at link.springer.com "Access Denied"')
+    assert "direct request" in br.note
+
+
+def test_wiley_reader_links_become_file_links():
+    html = '<meta name="citation_pdf_url" content="https://onlinelibrary.wiley.com/doi/pdf/10.1155/2020/1903734">'
+    assert b.pdf_url("10.1155", {"doi": "10.1155/2020/1903734"}, "https://onlinelibrary.wiley.com/doi/10.1155/2020/1903734", html) \
+        == "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1155/2020/1903734?download=true"
+
+
+def test_only_accepts_dois_and_record_ids(tmp_path, monkeypatch):
+    corpus, ledger = tmp_path / "corpus.jsonl", tmp_path / "ledger.jsonl"
+    write_jsonl(corpus, [{"id": "doi:10.1007/A", "phase": "fulltext_sought", "doi": "10.1007/A"},
+                         {"id": "doi:10.1186/b", "phase": "fulltext_sought", "doi": "10.1186/b"}])
+    write_jsonl(ledger, [])
+    monkeypatch.setattr(b, "LEDGER", ledger)
+    assert [r["id"] for r in b.candidates(corpus, only=["10.1007/a"])] == ["doi:10.1007/A"]
+    assert [r["id"] for r in b.candidates(corpus, only=["doi:10.1186/b"])] == ["doi:10.1186/b"]
