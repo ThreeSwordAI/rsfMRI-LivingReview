@@ -40,6 +40,21 @@ class Challenged(RuntimeError):
     pass
 
 
+class Unavailable(RuntimeError):
+    """The site answered 429 or 5xx (an outage or a block), which says nothing about the paper."""
+
+
+def _status(resp) -> int:
+    try:
+        return int(resp.status) if resp is not None else 0
+    except Exception:
+        return 0
+
+
+def _down(status: int) -> bool:
+    return status == 429 or status >= 500
+
+
 def prefer_pdf_downloads(profile: Path) -> None:
     """Set Chrome to save PDFs instead of showing them in its viewer.
 
@@ -129,8 +144,10 @@ class Browser:
 
         page = self._ctx.new_page()
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+            resp = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
             page.wait_for_timeout(2000)
+            if not self._challenged(page) and _down(_status(resp)):
+                raise Unavailable(f"HTTP {_status(resp)} at {urllib.parse.urlparse(page.url).netloc}")
             if self._challenged(page):
                 if not wait_for_human_s:
                     raise Challenged(page.url)
@@ -201,6 +218,8 @@ class Browser:
             deadline = time.monotonic() + wait
             while not got and time.monotonic() < deadline:
                 page.wait_for_timeout(250)
+            if not got and _down(_status(resp)):
+                raise Unavailable(f"PDF link gave HTTP {_status(resp)} at {urllib.parse.urlparse(page.url).netloc}")
             if not got:
                 self.note = "PDF link: no download"
                 if resp is not None:
@@ -217,6 +236,8 @@ class Browser:
                 self.note = f"download was not a PDF ({len(data)} bytes)"
                 return None
             return data
+        except Unavailable:
+            raise
         except Exception as e:
             if "has been closed" in str(e) and not self.alive():
                 raise
@@ -289,6 +310,7 @@ def _window_closed(e: Exception) -> bool:
 
 
 _SHOWN = {"challenged": "bot check not solved; this host waits for the next run",
+          "unavailable": "site unavailable; this host waits for the next run",
           "error": "page error; tried again next run", "not_retrieved": "no PDF"}
 
 
@@ -356,6 +378,11 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                         row |= {"status": "retrieved", "route": f"{ROUTE}:{host}", "pdf": str(path.relative_to(REPO_ROOT)),
                                 "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                                 "text": str(text.relative_to(REPO_ROOT)) if text else None}
+                except Unavailable as e:
+                    blocked.add(host)
+                    row["tried"].remove(ROUTE)  # an outage or a block: try again in a later run
+                    row["inconclusive"] = [ROUTE]
+                    row["unavailable"] = str(e)
                 except Challenged as e:
                     blocked.add(host)
                     row["tried"].remove(ROUTE)  # not a real attempt: retry once the challenge is resolved
@@ -370,20 +397,23 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                     row["error"] = f"{type(e).__name__}: {e}"[:300]
                 fh.write(json.dumps(row, ensure_ascii=False) + "\n")
                 fh.flush()
-                outcome = "challenged" if "challenge" in row else "error" if "error" in row else row["route"] or "not_retrieved"
+                outcome = ("challenged" if "challenge" in row else "unavailable" if "unavailable" in row
+                           else "error" if "error" in row else row["route"] or "not_retrieved")
                 stats[outcome] += 1
                 shown = "retrieved" if row["route"] else _SHOWN[outcome]
                 if outcome == "not_retrieved" and row.get("note"):
                     shown += f": {row['note']}"
                 elif outcome == "error":
                     shown = f"page error ({row['error'][:70]}); tried again next run"
+                elif outcome == "unavailable":
+                    shown = f"site unavailable ({row['unavailable'][:60]}); this host waits for the next run"
                 print(f"{i}/{len(todo)}  {host}  {shown}", flush=True)
     except KeyboardInterrupt:
         stopped = "Ctrl+C"
     finally:
         apply(corpus)
     out = {"attempted": sum(stats.values()) - stats["deferred"], "by_outcome": dict(stats),
-           "challenged_hosts": sorted(blocked)}
+           "skipped_hosts": sorted(blocked)}
     if stats["deferred"]:
         out["next_run"] = f"{stats['deferred']} records wait for the next run (at most {CAP_PER_HOST} per host per run)"
     if stopped:

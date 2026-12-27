@@ -157,8 +157,8 @@ class _Download:
 class _Page:
     """Just enough of a Playwright page for Browser.open and Browser._download."""
 
-    def __init__(self, title="Article", download=None, close_after_waits=None, contents=None, text=""):
-        self._title, self._download, self._close_after = title, download, close_after_waits
+    def __init__(self, title="Article", download=None, close_after_waits=None, contents=None, text="", status=403):
+        self._title, self._download, self._close_after, self._status = title, download, close_after_waits, status
         self._closed, self._waits, self._handlers, self.url = False, 0, [], ""
         self._contents, self._text = contents or ["<html></html>"], text
 
@@ -174,7 +174,7 @@ class _Page:
             for h in self._handlers:
                 h(_Download(self._download))
             raise RuntimeError("Page.goto: Download is starting")
-        return _Response(403, "text/html; charset=utf-8")
+        return _Response(self._status, "text/html; charset=utf-8")
 
     def wait_for_timeout(self, ms):
         self._waits += 1
@@ -270,3 +270,31 @@ def test_a_page_that_never_shows_a_pdf_link_is_described(monkeypatch):
     br._ctx = _Ctx(_Page(title="Springer Nature", text="  We need to   check that you are not a robot  "))
     br.open("https://doi.org/10.1007/x", want_meta=True)
     assert br.page_text == "We need to check that you are not a robot"
+
+
+def test_a_503_page_means_try_later_not_tried(tmp_path, monkeypatch, capsys):
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(title="Springer Nature", status=503))
+    try:
+        br.open("https://doi.org/10.1007/x", want_meta=True)
+    except b.Unavailable as e:
+        assert "HTTP 503" in str(e)
+    else:
+        raise AssertionError("expected Unavailable")
+    corpus, ledger, applied = _setup(tmp_path, monkeypatch, "/b", b.Unavailable("HTTP 503 at link.springer.com"))
+    out = b.run(corpus)
+    rows = {r["record_id"]: r for r in read_jsonl(ledger)}
+    assert rows["b"]["inconclusive"] == ["browser"] and "browser" not in rows["b"]["tried"]
+    assert set(rows) == {"a", "b"} and out["by_outcome"]["deferred"] == 1 and out["skipped_hosts"] == ["10.5555"]
+    assert "site unavailable (HTTP 503 at link.springer.com)" in capsys.readouterr().out
+
+
+def test_a_503_on_the_pdf_link_is_not_a_missing_pdf():
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(status=503))
+    try:
+        br.pdf("https://link.springer.com/content/pdf/x.pdf")
+    except b.Unavailable:
+        pass
+    else:
+        raise AssertionError("expected Unavailable")

@@ -250,3 +250,24 @@ def test_springer_oa_refused_key_is_inconclusive(monkeypatch):
         assert "springer.oa_api_key" in str(e)
     else:
         raise AssertionError("expected Inconclusive")
+
+
+def test_service_unavailable_leaves_the_route_open_and_spares_the_host(monkeypatch):
+    import urllib.error
+
+    calls = []
+
+    def fake_urlopen(req, timeout=60):
+        calls.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, 503, "Backend is unhealthy", {}, None)
+
+    monkeypatch.setattr(d.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(d, "_unavailable", {})
+    monkeypatch.setattr(d, "_polite", lambda host, interval: None)
+    monkeypatch.setattr(d, "DOI_ROUTES", [("springer", 1, d.r_springer)])
+    row = d.acquire({"id": "x", "doi": "10.1007/x"}, CFG)
+    assert row["inconclusive"] == ["springer"] and "springer" not in row["tried"]
+    for _ in range(d.DOWN_AFTER):
+        d._get("https://link.springer.com/content/pdf/y.pdf")
+    n = len(calls)
+    assert d._get("https://link.springer.com/content/pdf/z.pdf")[0] == 503 and len(calls) == n  # no request sent

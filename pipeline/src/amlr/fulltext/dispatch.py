@@ -63,6 +63,8 @@ class Inconclusive(RuntimeError):
 def _get_backoff(url: str, host: str, interval: float, headers: dict | None = None,
                  tries: int = 4, timeout: int = 60) -> tuple[int, bytes, str]:
     for attempt in range(tries):
+        if _host_down(host):
+            raise Inconclusive(f"{host}: unavailable for the rest of this run")
         _polite(host, interval)
         code, data, ct = _get(url, headers, timeout=timeout)
         if code not in (429, 503) and code != 0:
@@ -74,9 +76,25 @@ def _get_backoff(url: str, host: str, interval: float, headers: dict | None = No
 _net = threading.local()
 
 
+UNAVAILABLE = {429, 502, 503, 504}  # an outage or a rate limit, not an answer about the paper
+DOWN_AFTER = 4  # consecutive such answers from one host: leave it alone for the rest of the run
+_unavailable: dict[str, int] = {}
+
+
+def _host(url: str) -> str:
+    return urllib.parse.urlparse(url).netloc.lower()
+
+
+def _host_down(host: str) -> bool:
+    return _unavailable.get(host.lower(), 0) >= DOWN_AFTER
+
+
 def _get(url: str, headers: dict | None = None, timeout: int = 60) -> tuple[int, bytes, str]:
     _net.failures = getattr(_net, "failures", 0)
     _net.last_url = url
+    if _host_down(_host(url)):
+        _net.failures += 1  # the route is inconclusive, not failed
+        return 503, b"", ""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     except ValueError:  # not an absolute URL: the route fails, the run goes on
@@ -84,8 +102,16 @@ def _get(url: str, headers: dict | None = None, timeout: int = 60) -> tuple[int,
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             _net.last_url = r.geturl()  # after redirects, to resolve relative links on the page
+            for h in {_host(url), _host(r.geturl())}:
+                _unavailable.pop(h, None)
             return r.status, r.read(), r.headers.get("Content-Type", "")
     except urllib.error.HTTPError as e:
+        if e.code in UNAVAILABLE:
+            # Springer Nature answered 503 "Backend is unhealthy" for a day: that says nothing
+            # about the paper, so the route stays open for a later retry.
+            _net.failures = getattr(_net, "failures", 0) + 1
+            for h in {_host(url), _host(getattr(e, "url", None) or url)}:
+                _unavailable[h] = _unavailable.get(h, 0) + 1
         return e.code, b"", ""
     except (urllib.error.URLError, OSError, http.client.HTTPException):
         # No HTTP response (broken transfer, reset, timeout): counted so the route is "inconclusive".
