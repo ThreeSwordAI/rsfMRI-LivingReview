@@ -222,3 +222,31 @@ def test_one_failing_record_does_not_end_the_run(tmp_path, monkeypatch):
     rows = {r["record_id"]: r for r in read_jsonl(ledger)}
     assert result["attempted"] == 3 and set(rows) == {"a", "b", "c"}
     assert rows["b"]["error"] == "RuntimeError: boom" and rows["b"]["status"] == "not_retrieved"
+
+
+def test_springer_oa_api_returns_jats_without_the_key(monkeypatch):
+    seen = []
+    body = "<p>" + "word " * 1500 + "</p>"
+    xml = (f'<response><apiKey>SECRET</apiKey><nextPage>/openaccess/jats?q=x&amp;api_key=SECRET&amp;s=11</nextPage>'
+           f'<records><article><article-title>T</article-title><body>{body}</body></article></records></response>').encode()
+
+    def fake(url, host, interval, headers=None, tries=4, timeout=60):
+        seen.append(url)
+        return 200, xml, "text/xml"
+
+    monkeypatch.setattr(d, "_get_backoff", fake)
+    cfg = SimpleNamespace(springer_oa_api_key="SECRET")
+    got = d.r_springer_oa("10.1186/s12859-021-04295-1", cfg)
+    assert isinstance(got, d.JatsText) and b"SECRET" not in got and b"word" in got
+    assert "doi%3A%2210.1186%2Fs12859-021-04295-1%22" in seen[0]
+    assert d.r_springer_oa("10.1109/x", cfg) is None and d.r_springer_oa("10.1186/x", SimpleNamespace()) is None
+
+
+def test_springer_oa_refused_key_is_inconclusive(monkeypatch):
+    monkeypatch.setattr(d, "_get_backoff", lambda *a, **k: (401, b"", "text/xml"))
+    try:
+        d.r_springer_oa("10.1007/x", SimpleNamespace(springer_oa_api_key="bad"))
+    except d.Inconclusive as e:
+        assert "springer.oa_api_key" in str(e)
+    else:
+        raise AssertionError("expected Inconclusive")

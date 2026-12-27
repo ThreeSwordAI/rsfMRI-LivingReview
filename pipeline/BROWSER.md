@@ -25,7 +25,7 @@ records still lacking a full text.
 amlr fulltext-browser --dry-run                 # how many records, per publisher host
 amlr fulltext-browser --exclude ieee            # everything except IEEE first
 amlr fulltext-browser --publisher ieee          # then IEEE
-amlr fulltext-browser --only <record_id> ...    # retry named records
+amlr fulltext-browser --only <doi> --only <doi>  # retry named records (DOIs or record ids)
 amlr fulltext-browser --retry-failed            # also retry records an earlier run found no PDF for
 ```
 

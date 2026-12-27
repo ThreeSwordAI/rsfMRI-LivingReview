@@ -31,6 +31,8 @@ CHALLENGE = re.compile(r"captcha|are you a robot|verify you are human|just a mom
 SPACING_S = {"ieeexplore.ieee.org": 25.0}
 DEFAULT_SPACING_S = 15.0
 CAP_PER_HOST = 40
+SETTLE_S = 15.0  # a short page without a PDF link may hand over to the article by itself
+DERIVED_PDF_HOSTS = {"ieeexplore.ieee.org", "www.science.org", "www.pnas.org", "iopscience.iop.org"}
 ROUTE = "browser"
 
 
@@ -67,6 +69,7 @@ class Browser:
         self._pw = self._ctx = None
         self._last: dict[str, float] = {}
         self.note: str | None = None  # why the last PDF did not come, for the ledger and the screen
+        self.page_text = ""  # opening words of the last page that had no PDF link
 
     def __enter__(self) -> "Browser":
         from playwright.sync_api import sync_playwright
@@ -109,7 +112,14 @@ class Browser:
             return False
         return bool(CHALLENGE.search(title or "")) or "challenge-platform" in html or "perfdrive.com" in page.url
 
-    def open(self, url: str, wait_for_human_s: int = 0) -> tuple[str, str]:
+    @staticmethod
+    def _text(page) -> str:
+        try:
+            return " ".join(page.inner_text("body").split())
+        except Exception:
+            return ""
+
+    def open(self, url: str, wait_for_human_s: int = 0, want_meta: bool = False) -> tuple[str, str]:
         """Load a page; return (final URL, HTML).
 
         On a bot check: with `wait_for_human_s` > 0 the page is brought to the front and left open
@@ -140,7 +150,16 @@ class Browser:
                     raise Challenged(where)
                 page.wait_for_timeout(2000)
                 print(f"[resumed] {page.url[:80]}", flush=True)
-            return page.url, page.content()
+            html = page.content()
+            self.page_text = ""
+            if want_meta and not _META.search(html) and len(self._text(page)) < 2500:
+                deadline = time.monotonic() + SETTLE_S
+                while time.monotonic() < deadline and not page.is_closed() and not _META.search(html):
+                    page.wait_for_timeout(1000)
+                    html = page.content()
+                if not _META.search(html):
+                    self.page_text = self._text(page)[:160]
+            return page.url, html
         finally:
             try:
                 page.close()
@@ -320,12 +339,13 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "status": "not_retrieved"}
                 try:
                     br._space(host)
-                    final, html = br.open(entry, wait_for_human_s)
+                    final, html = br.open(entry, wait_for_human_s, want_meta=host not in DERIVED_PDF_HOSTS)
                     url = pdf_url(host, r, final, html)
                     data = br.pdf(url, referer=final) if url else None
                     if not data:
                         row["note"] = br.note if url else \
-                            f'no PDF link on the page at {urllib.parse.urlparse(final).netloc} "{_title(html)}"'
+                            f'no PDF link on the page at {urllib.parse.urlparse(final).netloc} "{_title(html)}"' + \
+                            (f": {br.page_text}" if br.page_text else "")
                     elif pdf_pages(data) <= 1:
                         row["note"] = "a one-page file (cover sheet or preview), not kept"
                     if data and pdf_pages(data) > 1:
@@ -355,6 +375,8 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                 shown = "retrieved" if row["route"] else _SHOWN[outcome]
                 if outcome == "not_retrieved" and row.get("note"):
                     shown += f": {row['note']}"
+                elif outcome == "error":
+                    shown = f"page error ({row['error'][:70]}); tried again next run"
                 print(f"{i}/{len(todo)}  {host}  {shown}", flush=True)
     except KeyboardInterrupt:
         stopped = "Ctrl+C"

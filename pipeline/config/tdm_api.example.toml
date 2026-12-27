@@ -13,6 +13,8 @@ insttoken = ""
 tdm_token = ""
 
 [springer]
+# Open Access API key, free at https://dev.springernature.com: open-access full texts
+# (BMC, SpringerOpen, Scientific Reports, open chapters) as JATS XML.
 oa_api_key = ""
 meta_api_key = ""
 

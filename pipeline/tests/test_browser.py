@@ -44,6 +44,8 @@ class TargetClosedError(Exception):
 
 def _fake_browser(fail_on: str, exc: BaseException, window_open: bool = True):
     class Fake:
+        note, page_text = None, ""
+
         def __init__(self, headless=False):
             pass
 
@@ -59,7 +61,7 @@ def _fake_browser(fail_on: str, exc: BaseException, window_open: bool = True):
         def _space(self, host):
             pass
 
-        def open(self, url, wait_for_human_s=0):
+        def open(self, url, wait_for_human_s=0, want_meta=False):
             if url.endswith(fail_on):
                 raise exc
             return url, "<html></html>"  # no PDF link: not retrieved
@@ -106,9 +108,10 @@ def test_closing_one_tab_does_not_end_the_run(tmp_path, monkeypatch):
     assert "stopped" not in out
 
 
-def test_page_error_is_inconclusive_and_the_run_goes_on(tmp_path, monkeypatch):
+def test_page_error_is_inconclusive_and_the_run_goes_on(tmp_path, monkeypatch, capsys):
     corpus, ledger, applied = _setup(tmp_path, monkeypatch, "/b", TimeoutError("page timeout"))
     out = b.run(corpus)
+    assert "2/3  10.5555  page error (TimeoutError: page timeout); tried again next run" in capsys.readouterr().out
     rows = {r["record_id"]: r for r in read_jsonl(ledger)}
     assert set(rows) == {"a", "b", "c"} and rows["b"]["inconclusive"] == ["browser"]
     assert "browser" not in rows["b"]["tried"] and "browser" in rows["c"]["tried"]
@@ -154,9 +157,13 @@ class _Download:
 class _Page:
     """Just enough of a Playwright page for Browser.open and Browser._download."""
 
-    def __init__(self, title="Article", download=None, close_after_waits=None):
+    def __init__(self, title="Article", download=None, close_after_waits=None, contents=None, text=""):
         self._title, self._download, self._close_after = title, download, close_after_waits
         self._closed, self._waits, self._handlers, self.url = False, 0, [], ""
+        self._contents, self._text = contents or ["<html></html>"], text
+
+    def inner_text(self, selector):
+        return self._text
 
     def on(self, event, handler):
         self._handlers.append(handler)
@@ -184,7 +191,7 @@ class _Page:
         return self._title
 
     def content(self):
-        return "<html></html>"
+        return self._contents[min(self._waits, len(self._contents) - 1)]
 
     def bring_to_front(self):
         pass
@@ -247,3 +254,19 @@ def test_only_accepts_dois_and_record_ids(tmp_path, monkeypatch):
     monkeypatch.setattr(b, "LEDGER", ledger)
     assert [r["id"] for r in b.candidates(corpus, only=["10.1007/a"])] == ["doi:10.1007/A"]
     assert [r["id"] for r in b.candidates(corpus, only=["doi:10.1186/b"])] == ["doi:10.1186/b"]
+
+
+def test_an_interstitial_gets_time_to_hand_over_to_the_article():
+    article = '<html><head><meta name="citation_pdf_url" content="https://link.springer.com/content/pdf/x.pdf"></head></html>'
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(title="Springer Nature", contents=["<html>wait</html>"] * 3 + [article], text="One moment"))
+    final, html = br.open("https://doi.org/10.1007/x", want_meta=True)
+    assert "citation_pdf_url" in html and br.page_text == ""
+
+
+def test_a_page_that_never_shows_a_pdf_link_is_described(monkeypatch):
+    monkeypatch.setattr(b, "SETTLE_S", 0.01)
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(title="Springer Nature", text="  We need to   check that you are not a robot  "))
+    br.open("https://doi.org/10.1007/x", want_meta=True)
+    assert br.page_text == "We need to check that you are not a robot"

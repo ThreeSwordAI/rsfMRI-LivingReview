@@ -394,8 +394,34 @@ def r_pmc(doi: str, cfg) -> bytes | None:
     return None
 
 
+SPRINGER_NATURE = ("10.1007/", "10.1038/", "10.1186/", "10.1140/", "10.1023/", "10.1057/")
+
+
+def r_springer_oa(doi: str, cfg) -> bytes | None:
+    """Springer Nature Open Access API: full text as JATS XML (free key from dev.springernature.com).
+
+    Open-access articles and chapters (BMC, SpringerOpen, Scientific Reports, open books) come
+    through here; Springer Nature's web pages do not hand them to scripts.
+    """
+
+    key = getattr(cfg, "springer_oa_api_key", None)
+    if not key or not doi.startswith(SPRINGER_NATURE):
+        return None
+    q = urllib.parse.urlencode({"q": f'doi:"{doi}"', "api_key": key})
+    code, xml, _ = _get_backoff(f"https://api.springernature.com/openaccess/jats?{q}", "api.springernature.com", 1.0)
+    if code in (401, 403):
+        raise Inconclusive(f"api.springernature.com: HTTP {code} (check springer.oa_api_key)")
+    if code != 200 or b"<body" not in xml:
+        return None
+    # The response echoes the key; keep it out of the stored file.
+    xml = re.sub(rb"<(apiKey|nextPage)>.*?</\1>", b"", xml, flags=re.S)
+    xml = re.sub(rb"api_key=[^&<\"']+", b"api_key=REDACTED", xml)
+    return JatsText(xml) if len(jats_text(xml.decode("utf-8", "replace"))) > 5000 else None
+
+
 DOI_ROUTES: list[tuple[str, int, Callable]] = [
     ("elsevier_tdm", 1, r_elsevier), ("wiley_tdm", 1, r_wiley), ("springer", 1, r_springer),
+    ("springer_oa", 1, r_springer_oa),
     ("aps", 1, r_aps), ("landing_page", 1, r_landing), ("unpaywall", 2, r_unpaywall),
     ("pmc", 2, r_pmc), ("semantic_scholar", 2, r_s2),
 ]
