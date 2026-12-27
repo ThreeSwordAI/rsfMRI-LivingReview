@@ -1,3 +1,5 @@
+import json
+
 from amlr.fulltext import browser as b
 from amlr.fulltext.browser import CHALLENGE, pdf_url, plan
 from amlr.storage import read_jsonl, write_jsonl
@@ -40,10 +42,13 @@ class TargetClosedError(Exception):
     pass
 
 
-def _fake_browser(fail_on: str, exc: BaseException):
+def _fake_browser(fail_on: str, exc: BaseException, window_open: bool = True):
     class Fake:
         def __init__(self, headless=False):
             pass
+
+        def alive(self):
+            return window_open
 
         def __enter__(self):
             return self
@@ -65,13 +70,13 @@ def _fake_browser(fail_on: str, exc: BaseException):
     return Fake
 
 
-def _setup(tmp_path, monkeypatch, fail_on, exc):
+def _setup(tmp_path, monkeypatch, fail_on, exc, window_open=True):
     corpus, ledger = tmp_path / "corpus.jsonl", tmp_path / "ledger.jsonl"
     write_jsonl(corpus, [{"id": i, "phase": "fulltext_sought", "doi": f"10.5555/{i}"} for i in ("a", "b", "c")])
     applied = []
     monkeypatch.setattr(b, "LEDGER", ledger)
     monkeypatch.setattr(b, "apply", lambda c: applied.append(c) or 0)
-    monkeypatch.setattr(b, "Browser", _fake_browser(fail_on, exc))
+    monkeypatch.setattr(b, "Browser", _fake_browser(fail_on, exc, window_open))
     return corpus, ledger, applied
 
 
@@ -84,10 +89,20 @@ def test_ctrl_c_keeps_finished_records_and_updates_the_corpus(tmp_path, monkeypa
 
 
 def test_closing_the_window_ends_the_run_without_marking_records(tmp_path, monkeypatch):
-    corpus, ledger, applied = _setup(tmp_path, monkeypatch, "/b", TargetClosedError("Target page, context or browser has been closed"))
+    closed = TargetClosedError("Target page, context or browser has been closed")
+    corpus, ledger, applied = _setup(tmp_path, monkeypatch, "/b", closed, window_open=False)
     out = b.run(corpus)
     assert [r["record_id"] for r in read_jsonl(ledger)] == ["a"]  # b and c stay for the next run
     assert applied == [corpus] and "window was closed" in out["stopped"]
+
+
+def test_closing_one_tab_does_not_end_the_run(tmp_path, monkeypatch):
+    closed = TargetClosedError("Target page, context or browser has been closed")
+    corpus, ledger, applied = _setup(tmp_path, monkeypatch, "/b", closed, window_open=True)
+    out = b.run(corpus)
+    rows = {r["record_id"]: r for r in read_jsonl(ledger)}
+    assert set(rows) == {"a", "b", "c"} and rows["b"]["inconclusive"] == ["browser"]
+    assert "stopped" not in out
 
 
 def test_page_error_is_inconclusive_and_the_run_goes_on(tmp_path, monkeypatch):
@@ -97,3 +112,106 @@ def test_page_error_is_inconclusive_and_the_run_goes_on(tmp_path, monkeypatch):
     assert set(rows) == {"a", "b", "c"} and rows["b"]["inconclusive"] == ["browser"]
     assert "browser" not in rows["b"]["tried"] and "browser" in rows["c"]["tried"]
     assert out["attempted"] == 3 and out["by_outcome"] == {"not_retrieved": 2, "error": 1}
+
+
+def test_chrome_is_set_to_save_pdfs_and_other_settings_survive(tmp_path):
+    prefs = tmp_path / "Default" / "Preferences"
+    b.prefer_pdf_downloads(tmp_path)  # fresh profile
+    assert json.loads(prefs.read_text())["plugins"]["always_open_pdf_externally"] is True
+    prefs.write_text(json.dumps({"plugins": {"x": 1}, "profile": {"name": "amlr"}}))
+    b.prefer_pdf_downloads(tmp_path)
+    data = json.loads(prefs.read_text())
+    assert data["plugins"] == {"x": 1, "always_open_pdf_externally": True} and data["profile"] == {"name": "amlr"}
+    prefs.write_text("not json")
+    b.prefer_pdf_downloads(tmp_path)
+    assert json.loads(prefs.read_text())["download"]["prompt_for_download"] is False
+
+
+def test_retry_failed_brings_back_records_the_browser_found_no_pdf_for(tmp_path, monkeypatch):
+    corpus, ledger = tmp_path / "corpus.jsonl", tmp_path / "ledger.jsonl"
+    write_jsonl(corpus, [{"id": i, "phase": "fulltext_sought", "doi": f"10.1007/{i}"} for i in ("a", "b")])
+    write_jsonl(ledger, [{"record_id": "a", "status": "not_retrieved", "tried": ["browser", "unpaywall"]},
+                         {"record_id": "b", "status": "not_retrieved", "tried": ["unpaywall"]}])
+    monkeypatch.setattr(b, "LEDGER", ledger)
+    assert [r["id"] for r in b.candidates(corpus)] == ["b"]
+    assert [r["id"] for r in b.candidates(corpus, retry_failed=True)] == ["a", "b"]
+
+
+class _Download:
+    def __init__(self, path):
+        self._path = path
+
+    def path(self):
+        return str(self._path)
+
+
+class _Page:
+    """Just enough of a Playwright page for Browser.open and Browser._download."""
+
+    def __init__(self, title="Article", download=None, close_after_waits=None):
+        self._title, self._download, self._close_after = title, download, close_after_waits
+        self._closed, self._waits, self._handlers, self.url = False, 0, [], ""
+
+    def on(self, event, handler):
+        self._handlers.append(handler)
+
+    def goto(self, url, **kw):
+        self.url = url
+        if self._download:
+            for h in self._handlers:
+                h(_Download(self._download))
+            raise RuntimeError("Page.goto: Download is starting")
+
+    def wait_for_timeout(self, ms):
+        self._waits += 1
+        if self._close_after is not None and self._waits > self._close_after:
+            self._closed = True
+            raise TargetClosedError("Target page, context or browser has been closed")
+
+    def is_closed(self):
+        return self._closed
+
+    def title(self):
+        if self._closed:
+            raise TargetClosedError("closed")
+        return self._title
+
+    def content(self):
+        return "<html></html>"
+
+    def bring_to_front(self):
+        pass
+
+    def close(self):
+        self._closed = True
+
+
+class _Ctx:
+    def __init__(self, page):
+        self._page = page
+
+    def new_page(self):
+        return self._page
+
+    def cookies(self):
+        return []
+
+
+def test_a_pdf_link_is_saved_as_a_download(tmp_path):
+    pdf = tmp_path / "dl.pdf"
+    pdf.write_bytes(b"%PDF-1.7\n" + b"0" * 20_000)
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(download=pdf))
+    assert br._download("https://link.springer.com/content/pdf/10.1007/x.pdf").startswith(b"%PDF-")
+
+
+def test_closing_a_bot_check_tab_skips_the_publisher(capsys):
+    br = b.Browser()
+    br._ctx = _Ctx(_Page(title="Just a moment...", close_after_waits=1))
+    try:
+        br.open("https://papers.ssrn.com/x", wait_for_human_s=300)
+    except b.Challenged as e:
+        assert "tab closed" in str(e)
+    else:
+        raise AssertionError("expected Challenged")
+    assert "close that tab to skip" in capsys.readouterr().out

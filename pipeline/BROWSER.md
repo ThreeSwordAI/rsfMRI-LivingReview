@@ -26,6 +26,7 @@ amlr fulltext-browser --dry-run                 # how many records, per publishe
 amlr fulltext-browser --exclude ieee            # everything except IEEE first
 amlr fulltext-browser --publisher ieee          # then IEEE
 amlr fulltext-browser --only <record_id> ...    # retry named records
+amlr fulltext-browser --retry-failed            # also retry records an earlier run found no PDF for
 ```
 
 **How it works, and why**
@@ -38,7 +39,9 @@ amlr fulltext-browser --only <record_id> ...    # retry named records
   CAPTCHA solving. A page that shows a bot check (CAPTCHA, "verify you are human", a Cloudflare
   challenge, a Radware `perfdrive.com` redirect) is brought to the front and left for the person at the screen for up
   to `--wait-for-human` seconds (default 300). Solved in time, the run resumes; otherwise the
-  host is skipped for the rest of the run. A challenged record is logged as *inconclusive*,
+  host is skipped for the rest of the run. Some checks keep looping because the site sees that
+  a program drives the browser; close that tab (not the window) to skip the publisher at once.
+  Its records are left for the next run or for your own browser (tier 4). A challenged record is logged as *inconclusive*,
   not as tried, so the next run attempts it again.
 - *Polite pacing*: at least 15 s between requests to the same host (25 s for IEEE Xplore) and
   at most 40 records per host per run, so the institution's access is not flagged for
@@ -49,9 +52,12 @@ amlr fulltext-browser --only <record_id> ...    # retry named records
   IEEE `stampPDF/getPDF.jsp?tp=&arnumber=<n>`, Science and PNAS `/doi/pdf/<doi>?download=true`,
   IOP `/article/<doi>/pdf`, and for every other publisher the page's
   `<meta name="citation_pdf_url">`.
-- *Downloading with the page's session*: the PDF is requested through the browser context
-  (same cookies, `Referer` set to the landing page, `Accept: application/pdf`). If that does
-  not return a PDF, the URL is opened as a navigation and the browser download is captured.
+- *Downloading as a person would*: the PDF link is opened in the browser, with the landing page
+  as `Referer`, and saved as a download. amlr sets the profile's Chrome preference "Download
+  PDFs" (`plugins.always_open_pdf_externally`), because a PDF shown in Chrome's viewer fires no
+  download event: before this, Springer Nature PDFs (even open-access BMC and Scientific
+  Reports papers) came back empty. If no download arrives, the PDF is requested directly with
+  the page's cookies.
 - *Checks*: only a real PDF (`%PDF-` header, minimum size) with more than one page is kept;
   a one-page file is usually a cover sheet or a first-page preview. Text is extracted at once
   into `data/fulltext_text/`.

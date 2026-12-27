@@ -221,13 +221,14 @@ def fulltext_browser(
     exclude: str = typer.Option(None, help="Skip hosts containing this string, e.g. ieee"),
     wait_for_human: int = typer.Option(300, help="Seconds to wait at a bot check for the person at the screen (0: skip host)"),
     only: list[str] = typer.Option([], "--only", help="Retry exactly these record ids"),
+    retry_failed: bool = typer.Option(False, "--retry-failed", help="Also retry records where an earlier browser run found no PDF"),
     dry_run: bool = typer.Option(False, "--dry-run"),
 ) -> None:
     """Tier 3: visible Chrome over FAU institutional access for records the APIs could not supply."""
     from .fulltext.browser import run
 
     rprint(run(corpus, limit=limit, publisher=publisher, exclude=exclude, dry_run=dry_run,
-               wait_for_human_s=wait_for_human, only=only or None))
+               wait_for_human_s=wait_for_human, only=only or None, retry_failed=retry_failed))
 
 
 @app.command("fulltext-list")

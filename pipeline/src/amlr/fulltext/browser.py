@@ -38,9 +38,32 @@ class Challenged(RuntimeError):
     pass
 
 
+def prefer_pdf_downloads(profile: Path) -> None:
+    """Set Chrome to save PDFs instead of showing them in its viewer.
+
+    A PDF opened in Chrome's viewer fires no download event, so the PDF link of a publisher that
+    refuses direct requests (Springer Nature, including open-access BMC and Scientific Reports)
+    came back empty. With this preference the link is saved as a download, as for a person who
+    has set Chrome to "Download PDFs".
+    """
+
+    prefs = profile / "Default" / "Preferences"
+    try:
+        data = json.loads(prefs.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data.setdefault("plugins", {})["always_open_pdf_externally"] = True
+    data.setdefault("download", {})["prompt_for_download"] = False
+    prefs.parent.mkdir(parents=True, exist_ok=True)
+    prefs.write_text(json.dumps(data), encoding="utf-8")
+
+
 class Browser:
-    def __init__(self, headless: bool = False) -> None:
+    def __init__(self, headless: bool = False, channel: str | None = "chrome") -> None:
         self.headless = headless
+        self.channel = channel
         self._pw = self._ctx = None
         self._last: dict[str, float] = {}
 
@@ -48,10 +71,20 @@ class Browser:
         from playwright.sync_api import sync_playwright
 
         PROFILE.mkdir(parents=True, exist_ok=True)
+        prefer_pdf_downloads(PROFILE)
         self._pw = sync_playwright().start()
         self._ctx = self._pw.chromium.launch_persistent_context(
-            user_data_dir=str(PROFILE), channel="chrome", headless=self.headless, accept_downloads=True)
+            user_data_dir=str(PROFILE), channel=self.channel, headless=self.headless, accept_downloads=True)
         return self
+
+    def alive(self) -> bool:
+        """False once the Chrome window has been closed."""
+
+        try:
+            self._ctx.cookies()
+            return True
+        except Exception:
+            return False
 
     def __exit__(self, *exc) -> None:
         for close in (self._ctx and self._ctx.close, self._pw and self._pw.stop):
@@ -90,45 +123,71 @@ class Browser:
             if self._challenged(page):
                 if not wait_for_human_s:
                     raise Challenged(page.url)
+                where = page.url
                 page.bring_to_front()
-                print(f"[waiting for you] bot check at {page.url[:80]} — please solve it in the Chrome window "
-                      f"(up to {wait_for_human_s // 60} min)", flush=True)
+                print(f"[waiting for you] bot check at {where[:80]} — solve it in the Chrome window, or close "
+                      f"that tab to skip this publisher for now (up to {wait_for_human_s // 60} min)", flush=True)
                 deadline = time.monotonic() + wait_for_human_s
-                while self._challenged(page) and time.monotonic() < deadline:
-                    page.wait_for_timeout(3000)
+                while not page.is_closed() and self._challenged(page) and time.monotonic() < deadline:
+                    try:
+                        page.wait_for_timeout(3000)
+                    except Exception:
+                        break  # the tab or the window was closed
+                if page.is_closed():
+                    raise Challenged(f"{where} (tab closed)")
                 if self._challenged(page):
-                    raise Challenged(page.url)
+                    raise Challenged(where)
                 page.wait_for_timeout(2000)
                 print(f"[resumed] {page.url[:80]}", flush=True)
             return page.url, page.content()
         finally:
-            page.close()
+            try:
+                page.close()
+            except Exception:
+                pass
 
     def pdf(self, url: str, referer: str = "") -> bytes | None:
-        """Fetch a PDF with the page's cookies; fall back to navigating to it."""
+        """Open the PDF link as a person would, saving the download; else ask for it directly."""
 
+        data = self._download(url, referer)
+        if data:
+            return data
         headers = {"Accept": "application/pdf"} | ({"Referer": referer} if referer else {})
         try:
             resp = self._ctx.request.get(url, headers=headers, timeout=90_000)
             body = resp.body() if resp.ok else b""
-            if is_pdf(body):
-                return body
+            return body if is_pdf(body) else None
         except Exception:
-            pass
+            return None
+
+    def _download(self, url: str, referer: str = "") -> bytes | None:
         page = self._ctx.new_page()
+        got: list = []
+        page.on("download", lambda d: got.append(d))
         try:
             try:
-                with page.expect_download(timeout=30_000) as dl:
-                    try:
-                        page.goto(url, timeout=60_000)
-                    except Exception:
-                        pass  # navigation is aborted when the response is a download
-                data = Path(dl.value.path()).read_bytes()
-                return data if is_pdf(data) else None
-            except Exception:
+                page.goto(url, timeout=60_000, referer=referer or None)
+                wait = 5.0  # a page, not a file: give a script-started download a moment
+            except Exception as e:
+                if "closed" in str(e):
+                    raise
+                wait = 20.0  # "Download is starting" aborts the navigation
+            deadline = time.monotonic() + wait
+            while not got and time.monotonic() < deadline:
+                page.wait_for_timeout(250)
+            if not got:
                 return None
+            data = Path(got[0].path()).read_bytes()
+            return data if is_pdf(data) else None
+        except Exception as e:
+            if "has been closed" in str(e) and not self.alive():
+                raise
+            return None
         finally:
-            page.close()
+            try:
+                page.close()
+            except Exception:
+                pass
 
 
 _META = re.compile(r'<meta[^>]+name=["\']citation_pdf_url["\'][^>]+content=["\']([^"\']+)'
@@ -177,7 +236,7 @@ _SHOWN = {"challenged": "bot check not solved; this host waits for the next run"
 
 
 def candidates(corpus: Path, publisher: str | None = None, exclude: str | None = None,
-               only: list[str] | None = None) -> list[dict]:
+               only: list[str] | None = None, retry_failed: bool = False) -> list[dict]:
     latest = {r["record_id"]: r for r in read_jsonl(LEDGER)}
     out = []
     for r in read_jsonl(corpus):
@@ -187,7 +246,7 @@ def candidates(corpus: Path, publisher: str | None = None, exclude: str | None =
                 continue
         elif r.get("phase") != PrismaPhase.fulltext_sought.value or (a and a["status"] == "retrieved"):
             continue
-        elif a and ROUTE in a.get("tried", []):
+        elif a and ROUTE in a.get("tried", []) and not retry_failed:
             continue
         p = plan(r)
         if p and (publisher is None or publisher in p[0]) and (exclude is None or exclude not in p[0]):
@@ -196,10 +255,11 @@ def candidates(corpus: Path, publisher: str | None = None, exclude: str | None =
 
 
 def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None, exclude: str | None = None,
-        dry_run: bool = False, headless: bool = False, wait_for_human_s: int = 300, only: list[str] | None = None) -> dict:
+        dry_run: bool = False, headless: bool = False, wait_for_human_s: int = 300, only: list[str] | None = None,
+        retry_failed: bool = False) -> dict:
     # Publishers other than IEEE first: those are the ones that show bot checks, best handled
     # while the person who can solve them is at the screen.
-    todo = sorted(candidates(corpus, publisher, exclude, only), key=lambda r: plan(r)[0] == "ieeexplore.ieee.org")[: limit or None]
+    todo = sorted(candidates(corpus, publisher, exclude, only, retry_failed), key=lambda r: plan(r)[0] == "ieeexplore.ieee.org")[: limit or None]
     if dry_run:
         return {"would_try": len(todo), "by_host": dict(Counter(plan(r)[0] for r in todo).most_common())}
     latest = {r["record_id"]: r for r in read_jsonl(LEDGER)}
@@ -238,7 +298,7 @@ def run(corpus: Path, *, limit: int | None = None, publisher: str | None = None,
                     row["inconclusive"] = [ROUTE]
                     row["challenge"] = str(e)
                 except Exception as e:  # page timeouts, navigation errors: this record only, not the run
-                    if _window_closed(e):
+                    if _window_closed(e) and not br.alive():
                         stopped = "the Chrome window was closed"
                         break  # this record was not really tried; the next run takes it again
                     row["tried"].remove(ROUTE)
