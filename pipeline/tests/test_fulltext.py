@@ -239,7 +239,13 @@ def test_springer_oa_api_returns_jats_without_the_key(monkeypatch):
     got = d.r_springer_oa("10.1186/s12859-021-04295-1", cfg)
     assert isinstance(got, d.JatsText) and b"SECRET" not in got and b"word" in got
     assert "doi%3A%2210.1186%2Fs12859-021-04295-1%22" in seen[0]
-    assert d.r_springer_oa("10.1109/x", cfg) is None and d.r_springer_oa("10.1186/x", SimpleNamespace()) is None
+    assert d.r_springer_oa("10.1109/x", cfg) is None
+    try:  # no key yet: the route stays open for a later --retry
+        d.r_springer_oa("10.1186/x", SimpleNamespace())
+    except d.Inconclusive:
+        pass
+    else:
+        raise AssertionError("expected Inconclusive")
 
 
 def test_springer_oa_refused_key_is_inconclusive(monkeypatch):
