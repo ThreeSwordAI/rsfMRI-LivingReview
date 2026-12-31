@@ -194,7 +194,7 @@ def r_wiley(doi: str, cfg) -> bytes | None:
 def r_springer(doi: str, cfg) -> bytes | None:
     if not doi.startswith(("10.1007/", "10.1038/", "10.1186/", "10.1140/")):
         return None
-    _polite("link.springer.com", 0.5)
+    _polite("link.springer.com", 1.0)  # Springer Nature asks TDM users for at most 1 request per second
     _, data, _ = _get(f"https://link.springer.com/content/pdf/{doi}.pdf", {"Accept": "application/pdf"})
     return data if is_pdf(data) else None
 
@@ -430,9 +430,12 @@ def r_springer_oa(doi: str, cfg) -> bytes | None:
     through here; Springer Nature's web pages do not hand them to scripts.
     """
 
-    key = getattr(cfg, "springer_oa_api_key", None)
-    if not key or not doi.startswith(SPRINGER_NATURE):
+    if not doi.startswith(SPRINGER_NATURE):
         return None
+    key = getattr(cfg, "springer_oa_api_key", None)
+    if not key:
+        # Not tried, so a later --retry uses the route once the key is in tdm_api.toml.
+        raise Inconclusive("springer_oa: no springer.oa_api_key in tdm_api.toml yet")
     q = urllib.parse.urlencode({"q": f'doi:"{doi}"', "api_key": key})
     code, xml, _ = _get_backoff(f"https://api.springernature.com/openaccess/jats?{q}", "api.springernature.com", 1.0)
     if code in (401, 403):
